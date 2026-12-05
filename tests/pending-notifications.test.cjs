@@ -95,3 +95,48 @@ test('Home prompt stays hidden for users who already enabled notifications', () 
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: true }), false);
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: false }, 'pending'), false);
 });
+
+for (const [route, expected] of [
+  ['/admin/players', '/admin/players'],
+  ['/admin/players/', '/admin/players'],
+  ['/admin/players/123', '/(app)'],
+  ['https://example.com/admin/players', '/(app)'],
+]) {
+  test(`notification taps route ${route} to ${expected}`, async () => {
+    const effects = [];
+    const destinations = [];
+    let onResponse;
+    const response = (id) => ({ notification: { request: { identifier: id, content: { data: { route } } } } });
+    const router = { push: (destination) => destinations.push(destination) };
+    const Stack = Object.assign('Stack', { Screen: 'Screen', Protected: 'Protected' });
+    const { default: Layout } = load('src/app/_layout.tsx', {
+      react: {
+        useRef: (value) => ({ current: value }),
+        useState: (value) => [value, () => {}],
+        useEffect: (effect) => effects.push(effect),
+      },
+      'react-native': { Platform: { OS: 'ios' }, useColorScheme: () => 'dark' },
+      'expo-router': { ThemeProvider: 'ThemeProvider', Stack, useRouter: () => router, usePathname: () => '/(app)' },
+      'expo-splash-screen': { preventAutoHideAsync: () => {} },
+      'expo-notifications': {
+        addNotificationResponseReceivedListener: (listener) => { onResponse = listener; return { remove() {} }; },
+        getLastNotificationResponseAsync: async () => response('initial'),
+      },
+      'expo-status-bar': { StatusBar: 'StatusBar' },
+      '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => ({ status: 'approved', user: { is_staff: true } }) },
+      '@/components/native-push-opt-in-modal': { NativePushOptInModal: 'Modal' },
+      '@/lib/native-push': {},
+    });
+    const authStack = Layout().props.children.props.children[1];
+    const navigation = authStack.type().props.children[0];
+    // Only run the notification navigation effects, not the parent splash effect.
+    effects.length = 0;
+    navigation.type();
+    effects.forEach((effect) => effect());
+    await tick();
+    assert.deepEqual(destinations, [expected], 'the initial notification uses the allowlist');
+    onResponse(response('tap'));
+    onResponse(response('tap'));
+    assert.deepEqual(destinations, [expected, expected], 'live taps use the allowlist and duplicate responses are ignored');
+  });
+}

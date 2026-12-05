@@ -135,6 +135,7 @@ function getSafeNotificationRoute(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const route = value.trim();
   if (route === '/' || route === '/home' || route === '/home/') return '/(app)';
+  if (route === '/admin/players' || route === '/admin/players/') return '/admin/players';
   if (route.startsWith('//') || !route.startsWith('/') || route.includes('://') || route.toLowerCase().startsWith('/javascript:')) return null;
 
   const statsMatch = route.match(/^\/stats\/([^/]+)\/?$/);
