@@ -98,13 +98,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [status, user?.username]);
 
   const acknowledgePrompt = useCallback(async () => {
+    const generation = authGeneration.current;
     await acknowledgeNativePushPrompt();
+    if (generation !== authGeneration.current) return;
     setOnboarding((current) => current ? { ...current, native_push_prompt_seen: true } : current);
   }, []);
 
   useEffect(() => {
-    if (status !== 'approved' || !user?.username) return;
+    if ((status !== 'approved' && status !== 'pending') || !user?.username) return;
+    let active = true;
     void getOnboarding().then((state) => {
+      if (!active) return;
       setOnboarding(state);
       if (state.native_notifications_enabled) void refreshNativePushRegistration().catch(() => {
         // Existing opt-in remains intact; Settings can retry registration.
@@ -113,7 +117,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       // The notification invitation can wait for the next authenticated refresh.
     });
     const tokenListener = addNativePushTokenListener();
-    return () => tokenListener?.remove();
+    return () => { active = false; tokenListener?.remove(); };
   }, [status, user?.username]);
 
   const login = useCallback(async (username: string, password: string) => {

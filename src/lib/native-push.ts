@@ -94,6 +94,10 @@ async function registerNativePushInternal(): Promise<void> {
 export async function enableNativePush(): Promise<{ status: 'enabled' | 'denied' | 'failed'; message?: string }> {
   if (Platform.OS === 'web') return { status: 'failed', message: 'Notifications are unavailable on the web.' };
   try {
+    // Android needs a channel before requesting notification permission.
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', { name: 'QueueUp', importance: Notifications.AndroidImportance.DEFAULT, vibrationPattern: [0, 250, 250, 250] });
+    }
     let permission = (await Notifications.getPermissionsAsync()).status;
     if (permission !== 'granted') permission = (await Notifications.requestPermissionsAsync()).status;
     if (permission !== 'granted') return { status: 'denied' };

@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LogOutIcon } from '@/components/queueup-icon';
 import { getCurrentServer } from '@/config/server';
 import { colors, Radii, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 
-export function AccountActions() {
+export function AccountActions({ beforeDelete }: { beforeDelete?: ReactNode } = {}) {
   const { logout } = useAuth();
   const locked = useRef(false);
   const [busy, setBusy] = useState<'logout' | 'delete' | null>(null);
@@ -59,6 +59,7 @@ export function AccountActions() {
 
   return <View style={styles.actions}>
     <Pressable accessibilityRole="button" disabled={busy !== null} onPress={handleLogout} style={({ pressed }) => [styles.button, pressed && styles.pressed, busy !== null && styles.disabled]}><View style={styles.row}>{busy === 'logout' ? <ActivityIndicator color={colors.text} /> : <LogOutIcon color={colors.text} size={21} />}<Text style={styles.text}>{busy === 'logout' ? 'Logging out…' : 'Log out'}</Text></View></Pressable>
+    {beforeDelete}
     <Pressable accessibilityHint="Opens the website after confirmation to finish deleting your account" accessibilityRole="button" disabled={busy !== null} onPress={confirmDeletion} style={({ pressed }) => [styles.button, pressed && styles.pressed, busy !== null && styles.disabled]}><View style={styles.row}>{busy === 'delete' && <ActivityIndicator color={colors.danger} />}<Text style={[styles.text, styles.destructive]}>{busy === 'delete' ? 'Opening website…' : 'Delete Account'}</Text></View></Pressable>
   </View>;
 }

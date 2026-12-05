@@ -35,7 +35,7 @@ function AuthStack() {
     });
   }, [status]);
 
-  const showNativePushPrompt = status === 'approved' && onboarding?.native_push_prompt_seen === false;
+  const showNativePushPrompt = status === 'approved' && onboarding?.native_push_prompt_seen === false && !onboarding.native_notifications_enabled;
   const handleEnableNotifications = async () => {
     const result = await enableNativePush();
     if (result.status === 'failed') return { message: result.message ?? 'We could not enable notifications right now.', keepOpen: true };

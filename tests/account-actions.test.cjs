@@ -47,7 +47,7 @@ function setup({ canOpen = async () => true, open = async () => {}, logout = asy
   });
   const render = () => {
     stateIndex = refIndex = 0;
-    return AccountActions().props.children;
+    return AccountActions().props.children.filter(Boolean);
   };
   return { calls, alerts, render };
 }
