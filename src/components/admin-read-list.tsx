@@ -1,9 +1,9 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
   RefreshControl,
-  ScrollView,
+  FlatList,
   StyleSheet,
   Text,
   TextInput,
@@ -25,6 +25,7 @@ export function AdminReadList<T>({
   empty,
   headerAction,
   reloadKey,
+  keyExtractor,
 }: {
   title: string;
   description: string;
@@ -35,33 +36,43 @@ export function AdminReadList<T>({
   empty: string;
   headerAction?: ReactNode;
   reloadKey?: number;
+  keyExtractor?: (item: T, index: number) => string;
 }) {
   const [items, setItems] = useState<T[] | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<ApiError | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const queryRef = useRef("");
+  const requestId = useRef(0);
   const load = useCallback(
-    async (pull = false, nextQuery = query) => {
+    async (pull = false, nextQuery = queryRef.current) => {
+      const id = ++requestId.current;
       if (pull) setRefreshing(true);
       try {
-        setItems(await loadItems(nextQuery));
+        const result = await loadItems(nextQuery);
+        if (id !== requestId.current) return;
+        setItems(result);
         setError(null);
       } catch (cause) {
+        if (id !== requestId.current) return;
         setError(
           cause instanceof ApiError
             ? cause
             : ApiError.networkError(`Unable to load ${title.toLowerCase()}.`),
         );
       } finally {
-        setRefreshing(false);
+        if (id === requestId.current) setRefreshing(false);
       }
     },
-    [loadItems, query, title],
+    [loadItems, title],
   );
   useFocusEffect(
     useCallback(() => {
-      void load(false, "");
-    }, [load]),
+      void load();
+      return () => { requestId.current++; };
+      // Reload after a staff action even when the loader itself is unchanged.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [load, reloadKey]),
   );
   if (!items && !error)
     return (
@@ -82,7 +93,12 @@ export function AdminReadList<T>({
   const visibleItems = items ?? [];
   return (
     <Page title={label}>
-      <ScrollView
+      <FlatList
+        data={visibleItems}
+        keyExtractor={keyExtractor}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -92,37 +108,43 @@ export function AdminReadList<T>({
             refreshing={refreshing}
           />
         }
-      >
-        <View style={styles.heading}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.kicker}>Staff · {label}</Text>
-            <Text style={styles.title}>{title}</Text>
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            <View style={styles.heading}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.kicker}>Staff · {label}</Text>
+                <Text style={styles.title}>{title}</Text>
+              </View>
+              {headerAction}
+            </View>
+            <Text style={styles.subtitle}>{description}</Text>
+            <View style={styles.search}>
+              <SearchIcon color={colors.textMuted} size={19} />
+              <TextInput
+                accessibilityLabel={`Search ${label.toLowerCase()}`}
+                onChangeText={(value) => {
+                  queryRef.current = value;
+                  setQuery(value);
+                }}
+                onSubmitEditing={() => void load(false)}
+                placeholder={placeholder}
+                placeholderTextColor={colors.textMuted}
+                returnKeyType="search"
+                style={styles.input}
+                value={query}
+              />
+            </View>
           </View>
-          {headerAction}
-        </View>
-        <Text style={styles.subtitle}>{description}</Text>
-        <View style={styles.search}>
-          <SearchIcon color={colors.textMuted} size={19} />
-          <TextInput
-            accessibilityLabel={`Search ${label.toLowerCase()}`}
-            onChangeText={setQuery}
-            onSubmitEditing={() => void load(false)}
-            placeholder={placeholder}
-            placeholderTextColor={colors.textMuted}
-            returnKeyType="search"
-            style={styles.input}
-            value={query}
-          />
-        </View>
-        {visibleItems.map((item, index) => (
-          <View key={index} style={styles.card}>
+        }
+        renderItem={({ item }) => (
+          <View style={styles.card}>
             {renderItem(item)}
           </View>
-        ))}
-        {!visibleItems.length ? (
+        )}
+        ListEmptyComponent={
           <Text style={styles.empty}>{empty}</Text>
-        ) : null}
-      </ScrollView>
+        }
+      />
     </Page>
   );
 }
@@ -181,6 +203,7 @@ export const styles = StyleSheet.create({
     width: "100%",
   },
   center: { flex: 1, justifyContent: "center", padding: Spacing.xl },
+  listHeader: { gap: Spacing.md },
   heading: { alignItems: "center", flexDirection: "row", gap: Spacing.md },
   kicker: {
     color: colors.brandLight,
