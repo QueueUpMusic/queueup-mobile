@@ -18,7 +18,14 @@ function displayDate(value: string): string {
   return parseDate(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function AdminDateField({ label, value, onChangeText, onOpen, optional = false }: { label: string; value: string; onChangeText: (value: string) => void; onOpen?: () => void; optional?: boolean }) {
+export function AdminDateField({ label, value, onChangeText, onOpen, optional = false, serializeDate = localIso }: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  onOpen?: () => void;
+  optional?: boolean;
+  serializeDate?: (date: Date) => string;
+}) {
   const [visible, setVisible] = useState(false);
   const [pickerValue, setPickerValue] = useState(() => parseDate(value));
   const [androidStage, setAndroidStage] = useState<'date' | 'time'>('date');
@@ -29,7 +36,7 @@ export function AdminDateField({ label, value, onChangeText, onOpen, optional = 
       setAndroidStage('time');
       return;
     }
-    setPickerValue(date); onChangeText(localIso(date));
+    setPickerValue(date); onChangeText(serializeDate(date));
     if (Platform.OS === 'android') setVisible(false);
   };
   return <View style={styles.field}><Text style={styles.label}>{label}{optional ? ' · optional' : ''}</Text><Pressable accessibilityLabel={label} accessibilityRole="button" onPress={open} style={({ pressed }) => [styles.input, pressed && styles.pressed]}><Text style={[styles.value, !value && styles.placeholder]}>{displayDate(value)}</Text></Pressable>{visible ? <View style={styles.pickerWrap}><DateTimePicker display={Platform.OS === 'ios' ? 'inline' : 'default'} mode={Platform.OS === 'ios' ? 'datetime' : androidStage} onDismiss={() => setVisible(false)} onValueChange={onValueChange} value={pickerValue} /><>{Platform.OS === 'ios' ? <Pressable accessibilityRole="button" onPress={() => setVisible(false)} style={styles.done}><Text style={styles.doneText}>Done</Text></Pressable> : null}</></View> : null}{optional && value ? <Pressable accessibilityRole="button" onPress={() => { setVisible(false); onChangeText(''); }}><Text style={styles.clear}>Clear date</Text></Pressable> : null}</View>;

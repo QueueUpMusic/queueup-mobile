@@ -7,11 +7,16 @@ import { Action, ErrorMessage, Field } from '@/components/auth-ui';
 import { ChevronLeft } from '@/components/queueup-icon';
 import { colors, Spacing } from '@/constants/theme';
 import { getStaffSeasons, saveStaffSeason } from '@/lib/api';
-import { ApiError, StaffSeason } from '@/types';
+import { ApiError } from '@/types';
+
+function serializeSeasonDate(date: Date): string {
+  const minute = new Date(date.getTime());
+  minute.setUTCSeconds(0, 0);
+  return minute.toISOString();
+}
 
 function defaultDate(days: number): string {
-  const date = new Date(Date.now() + days * 86400000);
-  return date.toISOString().slice(0, 16);
+  return serializeSeasonDate(new Date(Date.now() + days * 86400000));
 }
 
 export default function NewSeasonScreen() {
@@ -21,8 +26,8 @@ export default function NewSeasonScreen() {
   const editId = edit ? Number(edit) : undefined;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [startsAt, setStartsAt] = useState(defaultDate(0));
-  const [endsAt, setEndsAt] = useState(defaultDate(90));
+  const [startsAt, setStartsAt] = useState(() => defaultDate(0));
+  const [endsAt, setEndsAt] = useState(() => defaultDate(90));
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -31,9 +36,13 @@ export default function NewSeasonScreen() {
   useEffect(() => {
     if (!editId) return;
     void getStaffSeasons().then(({ seasons }) => {
-      const season = seasons.find((item) => item.id === editId) as StaffSeason | undefined;
+      const season = seasons.find((item) => item.id === editId);
       if (!season) return;
-      setName(season.name); setDescription(season.description); setStartsAt(season.starts_at.slice(0, 16)); setEndsAt(season.ends_at.slice(0, 16)); setActive(season.active);
+      setName(season.name);
+      setDescription(season.description);
+      setStartsAt(season.starts_at);
+      setEndsAt(season.ends_at);
+      setActive(season.active);
     }).catch((cause) => setError(cause instanceof ApiError ? cause : ApiError.networkError('Unable to load the season.')));
   }, [editId]);
 
@@ -48,7 +57,7 @@ export default function NewSeasonScreen() {
   };
 
   const showPicker = () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
-  return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}><View style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}><Pressable accessibilityLabel="Go back" accessibilityRole="button" hitSlop={8} onPress={() => router.back()}><ChevronLeft color={colors.text} /></Pressable><Text style={styles.headerTitle}>{editId ? 'Edit season' : 'Create season'}</Text><View style={styles.headerSpacer} /></View><ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"><Text style={styles.kicker}>Staff · Seasons</Text><Text style={styles.title}>{editId ? 'Edit season' : 'New season'}</Text><Text style={styles.subtitle}>Use the same fields as League Control.</Text><Field autoCapitalize="words" label="Name" onChangeText={setName} value={name} /><Field label="Description" multiline onChangeText={setDescription} value={description} /><AdminDateField label="Starts at" onChangeText={setStartsAt} onOpen={showPicker} value={startsAt} /><AdminDateField label="Ends at" onChangeText={setEndsAt} onOpen={showPicker} value={endsAt} /><Pressable accessibilityRole="switch" accessibilityState={{ checked: active }} onPress={() => setActive((value) => !value)} style={styles.toggle}><View style={[styles.toggleTrack, active && styles.toggleTrackActive]}><View style={[styles.toggleThumb, active && styles.toggleThumbActive]} /></View><Text style={styles.toggleLabel}>{active ? 'Active season' : 'Save as inactive'}</Text></Pressable>{error ? <ErrorMessage message={error.message} fieldErrors={error.fieldErrors} /> : null}<Action disabled={saving || !name.trim()} onPress={() => void save()}>{saving ? 'Saving…' : editId ? 'Save changes' : 'Create season'}</Action><Action secondary onPress={() => router.back()}>Cancel</Action></ScrollView></KeyboardAvoidingView>;
+  return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}><View style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}><Pressable accessibilityLabel="Go back" accessibilityRole="button" hitSlop={8} onPress={() => router.back()}><ChevronLeft color={colors.text} /></Pressable><Text style={styles.headerTitle}>{editId ? 'Edit season' : 'Create season'}</Text><View style={styles.headerSpacer} /></View><ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"><Text style={styles.kicker}>Staff · Seasons</Text><Text style={styles.title}>{editId ? 'Edit season' : 'New season'}</Text><Text style={styles.subtitle}>Times are shown in your device’s time zone.</Text><Field autoCapitalize="words" label="Name" onChangeText={setName} value={name} /><Field label="Description" multiline onChangeText={setDescription} value={description} /><AdminDateField label="Starts at" onChangeText={setStartsAt} onOpen={showPicker} serializeDate={serializeSeasonDate} value={startsAt} /><AdminDateField label="Ends at" onChangeText={setEndsAt} onOpen={showPicker} serializeDate={serializeSeasonDate} value={endsAt} /><Pressable accessibilityRole="switch" accessibilityState={{ checked: active }} onPress={() => setActive((value) => !value)} style={styles.toggle}><View style={[styles.toggleTrack, active && styles.toggleTrackActive]}><View style={[styles.toggleThumb, active && styles.toggleThumbActive]} /></View><Text style={styles.toggleLabel}>{active ? 'Active season' : 'Save as inactive'}</Text></Pressable>{error ? <ErrorMessage message={error.message} fieldErrors={error.fieldErrors} /> : null}<Action disabled={saving || !name.trim()} onPress={() => void save()}>{saving ? 'Saving…' : editId ? 'Save changes' : 'Create season'}</Action><Action secondary onPress={() => router.back()}>Cancel</Action></ScrollView></KeyboardAvoidingView>;
 }
 
 const styles = StyleSheet.create({
