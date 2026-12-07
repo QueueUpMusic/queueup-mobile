@@ -35,7 +35,7 @@ export default function StaffPlayersScreen() {
       setBusy(player.id); try { await staffPlayerAction(player.id, name); setReload((value) => value + 1); } catch (e) { Alert.alert('Unable to update player', e instanceof Error ? e.message : 'Please try again.'); } finally { setBusy(null); }
     })() },
   ]);
-  return <AdminReadList<StaffPlayer> reloadKey={reload} keyExtractor={(player) => String(player.id)} description="Approve accounts and manage player access." empty="No players matched your search." label="Players" loadItems={loadPlayers} placeholder="Name, username, or email" renderItem={(player) => <>
+  return <AdminReadList<StaffPlayer> reloadKey={reload} keyExtractor={(player) => String(player.id)} description="Approve accounts and manage player access. Newest signups appear first." empty="No players matched your search." label="Players" loadItems={loadPlayers} placeholder="Name, username, or email" renderItem={(player) => <>
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: 14 }}>
       <StaffPlayerAvatar player={player} />
       <View style={{ flex: 1, gap: 2 }}><ProfileLink displayName={player.first_name || player.username} style={styles.name} username={player.username} /><Text style={styles.meta}>@{player.username} · {player.play_count} rounds{player.is_staff ? ' · Staff' : ''}{!player.approved ? ' · Waiting for approval' : ''}{!player.is_active ? ' · Inactive' : ''}</Text></View>

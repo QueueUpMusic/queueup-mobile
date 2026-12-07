@@ -479,7 +479,7 @@ All require `@api_staff_required` (authenticated + staff/superuser).
 | GET | `/api/v1/staff/` | League overview with counts + QR code |
 | GET | `/api/v1/staff/rounds/` | List all rounds with search |
 | GET | `/api/v1/staff/rounds/<pk>/status/` | Per-round player participation |
-| GET | `/api/v1/staff/players/` | List all players with search |
+| GET | `/api/v1/staff/players/` | List players by account join date, newest first, with optional search |
 | GET | `/api/v1/staff/badges/` | List all badges with search |
 | GET | `/api/v1/staff/seasons/` | List all seasons |
 | GET,POST | `/api/v1/staff/countdowns/` | List or create homepage countdowns |

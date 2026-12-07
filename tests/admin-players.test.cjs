@@ -18,10 +18,14 @@ const tick = () => new Promise((done) => setImmediate(done));
 const native = Object.fromEntries(['View', 'Text', 'Pressable', 'FlatList', 'TextInput', 'RefreshControl', 'ActivityIndicator'].map((name) => [name, name]));
 native.StyleSheet = { create: (styles) => styles };
 
-test('player rows and approval are available while avatar profiles remain pending', async () => {
+test('player rows preserve newest-first API order while avatar profiles remain pending', async () => {
   const profiles = [];
   const effects = [];
-  const players = [{ id: 1, username: 'new', first_name: '', approved: false }];
+  const players = [
+    { id: 2, username: 'new', first_name: '', approved: false },
+    { id: 3, username: 'alice', first_name: 'Alice', approved: true },
+    { id: 1, username: 'bob', first_name: 'Bob', approved: true },
+  ];
   const { default: Screen } = load('src/app/admin/players.tsx', {
     react: { useState: (value) => [value, () => {}], useEffect: (effect) => effects.push(effect) },
     'react-native': native,
@@ -34,7 +38,7 @@ test('player rows and approval are available while avatar profiles remain pendin
     },
   });
   const list = Screen();
-  assert.equal(await list.props.loadItems(''), players);
+  assert.deepEqual(Array.from(await list.props.loadItems(''), (player) => player.id), [2, 3, 1]);
   assert.deepEqual(profiles, [], 'loading the list must not fetch any full profiles');
   const row = list.props.renderItem(players[0]);
   const avatar = row.props.children[0].props.children[0];
