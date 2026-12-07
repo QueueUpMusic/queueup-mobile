@@ -9,7 +9,7 @@ import { HomepageCountdowns } from '@/components/homepage-countdown';
 import { resolveServerUrl } from '@/config/server';
 import { colors, Radii, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import { getArchive, getDashboard, getRoundDetail } from '@/lib/api';
+import { getArchive, getDashboard, getRoundDetail, getSeasons } from '@/lib/api';
 import { ApiError, DashboardResponse, RoundSummary, SeasonSummary, SubmissionTrack } from '@/types';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 import { useCountdownRefresh } from '@/hooks/use-countdown-refresh';
@@ -106,10 +106,9 @@ function RoundCard({ round, submission, isResults = false, ballotComplete = fals
 }
 
 export default function HomeScreen() {
-  const router = useRouter();
   const { refresh: refreshSession } = useAuth();
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
-  const [unseenRecap, setUnseenRecap] = useState<SeasonSummary | null>(null);
+  const [homeRecap, setHomeRecap] = useState<{ season: SeasonSummary; nextSeasonStartsAt: string | null } | null>(null);
   const [currentBallotComplete, setCurrentBallotComplete] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -142,12 +141,18 @@ export default function HomeScreen() {
             setCurrentBallotComplete(false);
           }
           try {
-            const archive = await getArchive();
-            const recapSeason = (archive.seasons ?? []).find((season) => season.recap.available && !season.recap.viewed);
-            setUnseenRecap(recapSeason ?? null);
+            const [{ seasons }, archive] = await Promise.all([getSeasons(), getArchive()]);
+            const time = Date.now();
+            // The seasons endpoint orders the schedule by newest start first.
+            const latestStartedIndex = seasons.findIndex((season) => season.starts_at && Date.parse(season.starts_at) <= time);
+            const latestStartedSeason = seasons[latestStartedIndex];
+            const recapSeason = archive.seasons?.find((season) => season.id === latestStartedSeason?.id && season.recap.available);
+            setHomeRecap(recapSeason ? {
+              season: recapSeason,
+              nextSeasonStartsAt: seasons[latestStartedIndex - 1]?.starts_at ?? null,
+            } : null);
           } catch {
-            // Archive recap metadata is additive; an older server should not break Home.
-            setUnseenRecap(null);
+            // Keep the last known recap when the season or archive request fails.
           }
         } catch (cause) {
           const apiError = cause instanceof ApiError ? cause : ApiError.networkError('Unable to load your QueueUp home.');
@@ -165,6 +170,7 @@ export default function HomeScreen() {
   const refreshAtDeadline = useCallback(() => { void load(false, true, true); }, [load]);
   const now = useCountdownRefresh([
     roundCountdownTarget(dashboard?.current_round),
+    homeRecap?.nextSeasonStartsAt ?? null,
     ...(dashboard?.countdowns ?? []).filter((countdown) => countdown.state === 'counting_down').map((countdown) => countdown.target_at),
   ], refreshAtDeadline);
 
@@ -182,7 +188,8 @@ export default function HomeScreen() {
 
   const current = dashboard?.current_round;
   const results = dashboard?.results_round;
-  return <View style={styles.screen}><PlayerHeader /><ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl colors={[colors.brand]} onRefresh={() => void load(true)} refreshing={refreshing} tintColor={colors.brand} />} style={styles.scroll}>{error ? <Text style={styles.muted}>Some updates may be unavailable. Pull to try again.</Text> : null}{dashboard?.countdowns?.length ? <HomepageCountdowns countdowns={dashboard.countdowns} now={now} /> : null}{unseenRecap ? <RecapBanner onPress={() => router.push(`/season/${unseenRecap.id}/recap` as never)} season={unseenRecap} /> : null}{current ? <><Text style={styles.section}>Current round</Text><RoundCard now={now} ballotComplete={currentBallotComplete} round={current} submission={dashboard?.my_submission ?? null} /></> : null}{results ? <><Text style={styles.section}>Recent results</Text><RoundCard now={now} isResults round={results} submission={null} /></> : null}{!current && !results ? <View style={styles.empty}><Text style={styles.title}>No round yet</Text><Text style={styles.body}>There isn’t a current or recently revealed round to show.</Text></View> : null}</ScrollView></View>;
+  const recapSeason = homeRecap?.nextSeasonStartsAt && now >= Date.parse(homeRecap.nextSeasonStartsAt) ? null : homeRecap?.season;
+  return <View style={styles.screen}><PlayerHeader /><ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl colors={[colors.brand]} onRefresh={() => void load(true)} refreshing={refreshing} tintColor={colors.brand} />} style={styles.scroll}>{error ? <Text style={styles.muted}>Some updates may be unavailable. Pull to try again.</Text> : null}{dashboard?.countdowns?.length ? <HomepageCountdowns countdowns={dashboard.countdowns} now={now} /> : null}{recapSeason ? <RecapBanner season={recapSeason} /> : null}{current ? <><Text style={styles.section}>Current round</Text><RoundCard now={now} ballotComplete={currentBallotComplete} round={current} submission={dashboard?.my_submission ?? null} /></> : null}{results ? <><Text style={styles.section}>Recent results</Text><RoundCard now={now} isResults round={results} submission={null} /></> : null}{!current && !results ? <View style={styles.empty}><Text style={styles.title}>No round yet</Text><Text style={styles.body}>There isn’t a current or recently revealed round to show.</Text></View> : null}</ScrollView></View>;
 }
 
 const styles = StyleSheet.create({

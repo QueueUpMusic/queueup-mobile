@@ -27,7 +27,6 @@ function ArchiveRoundCard({ round }: { round: RoundSummary }) {
 }
 
 export default function ArchiveScreen() {
-  const router = useRouter();
   const { refresh: refreshSession } = useAuth();
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
   const [archive, setArchive] = useState<ArchiveResponse | null>(null);
@@ -83,9 +82,9 @@ export default function ArchiveScreen() {
       <View style={styles.intro}><Text style={styles.kicker}>Past rounds</Text><Text style={styles.title}>Archive</Text><Text style={styles.subtitle}>Revisit every completed prompt and reveal.</Text></View>
       {error ? <View style={styles.inlineError}><Text style={styles.inlineErrorText}>Some archive updates may be unavailable. Pull to try again.</Text></View> : null}
       {seasons.length ? <SeasonPicker onSelect={selectSeason} seasons={seasons} selectedId={selectedSeasonId ?? seasons[0].id} /> : null}
+      {selectedSeason?.recap?.available ? <RecapBanner season={selectedSeason} /> : null}
       {!seasons.length ? <View style={styles.empty}><Text style={styles.emptyTitle}>No seasons yet</Text><Text style={styles.emptyCopy}>Completed rounds will appear here when a season begins.</Text></View> : null}
       {selectedSeason && !rounds.length ? <View style={styles.empty}><Text style={styles.emptyTitle}>No completed rounds yet</Text><Text style={styles.emptyCopy}>The current round will appear here after it is revealed.</Text></View> : null}
-      {selectedSeason?.recap?.available ? <RecapBanner onPress={() => router.push(`/season/${selectedSeason.id}/recap` as never)} season={selectedSeason} /> : null}
       {rounds.length ? <View style={styles.roundList}>{rounds.map((round) => <ArchiveRoundCard key={round.id} round={round} />)}</View> : null}
       {selectedSeason ? <Text style={styles.seasonNote}>{selectedSeason.name}</Text> : null}
     </ScrollView>

@@ -3,14 +3,15 @@ import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, Text,
 import { useFocusEffect } from 'expo-router';
 import { Action, ErrorMessage } from '@/components/auth-ui';
 import { PlayerHeader } from '@/components/player-header';
+import { RecapBanner } from '@/components/recap-banner';
 import { defaultSeasonId, SeasonPicker } from '@/components/season-picker';
 import { colors, Radii, Spacing } from '@/constants/theme';
 import { resolveServerUrl } from '@/config/server';
 import { useAuth } from '@/context/auth';
-import { getLeaderboard, getProfile } from '@/lib/api';
+import { getArchive, getLeaderboard, getProfile } from '@/lib/api';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 import { ProfileLink } from '@/components/profile-link';
-import { ApiError, LeaderboardEntry, LeaderboardResponse, ProfilePrestigeBadge, SeasonSummary, UserSummary } from '@/types';
+import { ApiError, ArchiveResponse, LeaderboardEntry, LeaderboardResponse, ProfilePrestigeBadge, SeasonSummary, UserSummary } from '@/types';
 
 function formatSeasonDate(value: string | null): string {
   return value ? new Date(value).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : 'Date unavailable';
@@ -58,12 +59,13 @@ function EmptyLeaderboard({ season }: { season: SeasonSummary | null }) {
 export default function RankingsScreen() {
   const { user, refresh: refreshSession } = useAuth();
   const [data, setData] = useState<LeaderboardResponse | null>(null);
-  const [selectedSeasonId, setSelectedSeasonId] = useState<number | null>(null);
+  const [archiveSeasons, setArchiveSeasons] = useState<ArchiveResponse['seasons']>();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [bestBadges, setBestBadges] = useState<Record<number, ProfilePrestigeBadge>>({});
   const requestInFlight = useRef(false);
+  const selectedSeasonId = useRef<number | undefined>(undefined);
 
   const load = useCallback(async (seasonId?: number, pull = false, background = false) => {
     if (requestInFlight.current) return;
@@ -71,7 +73,12 @@ export default function RankingsScreen() {
     if (pull) setRefreshing(true); else if (!background) setLoading(true);
     setError(null);
     try {
-      const next = await getLeaderboard(seasonId);
+      const [next, archive] = await Promise.all([
+        getLeaderboard(seasonId),
+        getArchive().catch(() => null),
+      ]);
+      if (archive) setArchiveSeasons(archive.seasons);
+      selectedSeasonId.current = next.season?.id ?? defaultSeasonId(next.seasons) ?? undefined;
       setData(next);
       const badgeEntries = await Promise.all(next.leaderboard.map(async (entry) => {
         try {
@@ -82,11 +89,11 @@ export default function RankingsScreen() {
         }
       }));
       setBestBadges(Object.fromEntries(badgeEntries.filter((entry): entry is readonly [number, ProfilePrestigeBadge] => entry !== null)));
-      setSelectedSeasonId(next.season?.id ?? defaultSeasonId(next.seasons));
     } catch (cause) {
       const apiError = cause instanceof ApiError ? cause : ApiError.networkError('Unable to load season standings.');
       if (apiError.statusCode === 401) {
         setData(null);
+        setArchiveSeasons(undefined);
         await refreshSession();
       } else {
         setError(apiError);
@@ -98,11 +105,10 @@ export default function RankingsScreen() {
     }
   }, [refreshSession]);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
-  useLiveRefresh(() => load(selectedSeasonId ?? undefined, false, true), null);
+  useFocusEffect(useCallback(() => { void load(selectedSeasonId.current); }, [load]));
+  useLiveRefresh(() => load(selectedSeasonId.current, false, true), null);
 
   const selectSeason = useCallback((seasonId: number) => {
-    setSelectedSeasonId(seasonId);
     void load(seasonId, true);
   }, [load]);
 
@@ -110,8 +116,9 @@ export default function RankingsScreen() {
   if (error && !data) return <View style={styles.screen}><PlayerHeader /><View style={styles.centerState}><Text style={styles.errorTitle}>Rankings are taking a moment</Text><ErrorMessage message="We couldn’t load season standings right now." /><Action onPress={() => void load()}>Try again</Action></View></View>;
 
   const seasons = data?.seasons ?? [];
-  const selectedSeason = data?.season ?? seasons.find((season) => season.id === selectedSeasonId) ?? null;
-  const selectedId = selectedSeasonId ?? selectedSeason?.id ?? seasons[0]?.id ?? null;
+  const selectedSeason = data?.season ?? seasons.find((season) => season.id === defaultSeasonId(seasons)) ?? null;
+  const selectedId = selectedSeason?.id ?? null;
+  const recapSeason = archiveSeasons?.find((season) => season.id === selectedId && season.recap.available);
   const entries = data?.leaderboard ?? [];
 
   return <View style={styles.screen}>
@@ -125,6 +132,7 @@ export default function RankingsScreen() {
       {error ? <View style={styles.inlineError}><Text style={styles.inlineErrorText}>Standings may be out of date. Pull to try again.</Text></View> : null}
       {seasons.length && selectedId !== null ? <SeasonPicker onSelect={selectSeason} seasons={seasons} selectedId={selectedId} /> : null}
       {selectedSeason ? <View style={styles.seasonSummary}><Text style={styles.seasonName}>{selectedSeason.name}</Text><Text style={styles.seasonDates}>{formatSeasonDate(selectedSeason.starts_at)} – {formatSeasonDate(selectedSeason.ends_at)}</Text></View> : null}
+      {recapSeason ? <RecapBanner season={recapSeason} /> : null}
       {entries.length ? <View style={styles.leaderboard}>{entries.map((entry) => <LeaderboardRow badge={bestBadges[entry.player.id]} currentUserId={user?.id ?? null} entry={entry} key={`${entry.player.id}-${entry.place}`} />)}</View> : <EmptyLeaderboard season={selectedSeason} />}
     </ScrollView>
   </View>;
