@@ -96,47 +96,130 @@ test('Home prompt stays hidden for users who already enabled notifications', () 
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: false }, 'pending'), false);
 });
 
+function setupNavigation({ initialPath = '/', initialStatus = 'approved', initialRoute } = {}) {
+  const history = [initialPath];
+  const actions = [];
+  const states = [];
+  const refs = [];
+  const dependencies = [];
+  const effects = [];
+  let stateIndex, refIndex, effectIndex, onResponse;
+  let status = initialStatus;
+  const response = (id, route) => ({ notification: { request: { identifier: id, content: { data: { route } } } } });
+  const pathname = () => history.at(-1) === '/(app)' ? '/' : history.at(-1);
+  const router = {
+    push(destination) { actions.push(['push', destination]); history.push(destination); },
+    replace(destination) { actions.push(['replace', destination]); history[history.length - 1] = destination; },
+  };
+  const Stack = Object.assign('Stack', { Screen: 'Screen', Protected: 'Protected' });
+  const { default: Layout } = load('src/app/_layout.tsx', {
+    react: {
+      useRef(value) {
+        const index = refIndex++;
+        return refs[index] ??= { current: value };
+      },
+      useState(value) {
+        const index = stateIndex++;
+        if (!(index in states)) states[index] = value;
+        return [states[index], (next) => {
+          states[index] = typeof next === 'function' ? next(states[index]) : next;
+        }];
+      },
+      useEffect(effect, deps) {
+        const index = effectIndex++;
+        if (!dependencies[index] || deps.some((value, i) => value !== dependencies[index][i])) {
+          dependencies[index] = deps;
+          effects.push(effect);
+        }
+      },
+    },
+    'react-native': { Platform: { OS: 'ios' }, useColorScheme: () => 'dark' },
+    'expo-router': { ThemeProvider: 'ThemeProvider', Stack, useRouter: () => router, usePathname: pathname },
+    'expo-splash-screen': { preventAutoHideAsync: () => {} },
+    'expo-notifications': {
+      addNotificationResponseReceivedListener: (listener) => { onResponse = listener; return { remove() {} }; },
+      getLastNotificationResponse: () => initialRoute ? response('initial', initialRoute) : null,
+    },
+    'expo-status-bar': { StatusBar: 'StatusBar' },
+    '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => ({ status, user: { is_staff: true } }) },
+    '@/components/native-push-opt-in-modal': { NativePushOptInModal: 'Modal' },
+    '@/lib/native-push': {},
+  });
+  const authStack = Layout().props.children.props.children[1];
+  refIndex = effectIndex = 0;
+  const navigation = authStack.type().props.children[0];
+  effects.length = dependencies.length = refs.length = 0;
+
+  return {
+    actions,
+    back() { history.pop(); return pathname(); },
+    setStatus(next) { status = next; },
+    tap(id, route) { onResponse(response(id, route)); },
+    render() {
+      stateIndex = refIndex = effectIndex = 0;
+      navigation.type();
+      effects.splice(0).forEach((effect) => effect());
+    },
+  };
+}
+
 for (const [route, expected] of [
   ['/admin/players', '/admin/players'],
   ['/admin/players/', '/admin/players'],
   ['/admin/players/123', '/(app)'],
   ['https://example.com/admin/players', '/(app)'],
+  ['/profile', '/profile'],
+  ['/profile/', '/profile'],
 ]) {
-  test(`notification taps route ${route} to ${expected}`, async () => {
-    const effects = [];
-    const destinations = [];
-    let onResponse;
-    const response = (id) => ({ notification: { request: { identifier: id, content: { data: { route } } } } });
-    const router = { push: (destination) => destinations.push(destination) };
-    const Stack = Object.assign('Stack', { Screen: 'Screen', Protected: 'Protected' });
-    const { default: Layout } = load('src/app/_layout.tsx', {
-      react: {
-        useRef: (value) => ({ current: value }),
-        useState: (value) => [value, () => {}],
-        useEffect: (effect) => effects.push(effect),
-      },
-      'react-native': { Platform: { OS: 'ios' }, useColorScheme: () => 'dark' },
-      'expo-router': { ThemeProvider: 'ThemeProvider', Stack, useRouter: () => router, usePathname: () => '/(app)' },
-      'expo-splash-screen': { preventAutoHideAsync: () => {} },
-      'expo-notifications': {
-        addNotificationResponseReceivedListener: (listener) => { onResponse = listener; return { remove() {} }; },
-        getLastNotificationResponseAsync: async () => response('initial'),
-      },
-      'expo-status-bar': { StatusBar: 'StatusBar' },
-      '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => ({ status: 'approved', user: { is_staff: true } }) },
-      '@/components/native-push-opt-in-modal': { NativePushOptInModal: 'Modal' },
-      '@/lib/native-push': {},
-    });
-    const authStack = Layout().props.children.props.children[1];
-    const navigation = authStack.type().props.children[0];
-    // Only run the notification navigation effects, not the parent splash effect.
-    effects.length = 0;
-    navigation.type();
-    effects.forEach((effect) => effect());
+  test(`warm notification taps route ${route} to ${expected}`, async () => {
+    const app = setupNavigation({ initialPath: '/archive' });
+    app.render();
     await tick();
-    assert.deepEqual(destinations, [expected], 'the initial notification uses the allowlist');
-    onResponse(response('tap'));
-    onResponse(response('tap'));
-    assert.deepEqual(destinations, [expected, expected], 'live taps use the allowlist and duplicate responses are ignored');
+    app.tap('tap', route);
+    app.render();
+    app.tap('tap', route);
+    app.render();
+    assert.deepEqual(app.actions, [['push', expected]]);
   });
 }
+
+for (const [route, expected] of [
+  ['/profile', '/profile'],
+  ['/seasons/4/recap/', '/season/4/recap'],
+  ['/round/12/', '/round/12'],
+]) {
+  test(`cold launch to ${route} leaves Home in the back stack`, async () => {
+    const app = setupNavigation({ initialPath: '/native-entry', initialStatus: 'booting', initialRoute: route });
+    app.render();
+    await tick();
+    app.render();
+    assert.deepEqual(app.actions, []);
+
+    app.setStatus('approved');
+    app.render();
+    assert.deepEqual(app.actions, [['replace', '/(app)']]);
+
+    app.render();
+    assert.deepEqual(app.actions, [['replace', '/(app)'], ['push', expected]]);
+    assert.equal(app.back(), '/');
+  });
+}
+
+test('a notification received while Home opens still navigates to Profile', async () => {
+  const app = setupNavigation({ initialPath: '/native-entry' });
+  app.render();
+  await tick();
+  app.render();
+  app.tap('late', '/profile');
+  app.render();
+  assert.deepEqual(app.actions, [['replace', '/(app)'], ['push', '/profile']]);
+});
+
+test('a live tap takes precedence over the startup notification response', async () => {
+  const app = setupNavigation({ initialRoute: '/round/12' });
+  app.render();
+  app.tap('newer', '/profile');
+  await tick();
+  app.render();
+  assert.deepEqual(app.actions, [['push', '/profile']]);
+});

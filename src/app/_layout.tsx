@@ -91,43 +91,46 @@ function NotificationNavigation() {
   const router = useRouter();
   const pathname = usePathname();
   const { status } = useAuth();
-  const pendingRoute = useRef<string | null>(null);
   const handledResponse = useRef<string | null>(null);
-  const statusRef = useRef(status);
-  const pathnameRef = useRef(pathname);
-  const [initialResponseResolved, setInitialResponseResolved] = useState(Platform.OS === 'web');
-
-  useEffect(() => { statusRef.current = status; }, [status]);
-  useEffect(() => { pathnameRef.current = pathname; }, [pathname]);
+  const [response, setResponse] = useState<Notifications.NotificationResponse | null | undefined>(
+    Platform.OS === 'web' ? null : undefined,
+  );
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    const navigate = (response: Notifications.NotificationResponse | null) => {
-      if (!response || handledResponse.current === response.notification.request.identifier) return;
-      handledResponse.current = response.notification.request.identifier;
-      const destination = getSafeNotificationRoute(response.notification.request.content.data?.route) ?? '/(app)';
-      if (statusRef.current === 'approved' && pathnameRef.current !== '/native-entry') router.push(destination as never);
-      else pendingRoute.current = destination;
+    let active = true;
+    const subscription = Notifications.addNotificationResponseReceivedListener(setResponse);
+    void Promise.resolve()
+      .then(Notifications.getLastNotificationResponse)
+      .catch((error) => {
+        if (__DEV__) console.warn('QueueUp could not read the launch notification:', error);
+        return null;
+      })
+      .then((initialResponse) => {
+        if (active) setResponse((current) => current === undefined ? initialResponse : current);
+      });
+    return () => {
+      active = false;
+      subscription.remove();
     };
-    const subscription = Notifications.addNotificationResponseReceivedListener(navigate);
-    void Notifications.getLastNotificationResponseAsync()
-      .then(navigate)
-      .finally(() => setInitialResponseResolved(true));
-    return () => subscription.remove();
-  }, [router]);
+  }, []);
 
   useEffect(() => {
-    if (!initialResponseResolved || pathname !== '/native-entry' || status === 'booting') return;
-    if (pendingRoute.current && status === 'approved') {
-      const route = pendingRoute.current;
-      pendingRoute.current = null;
-      router.replace(route as never);
+    if (response === undefined || status === 'booting') return;
+    if (pathname === '/native-entry') {
+      // Wait for Home to become active before pushing the notification destination.
+      if (status === 'approved') router.replace('/(app)');
+      else if (status === 'pending') router.replace('/pending');
+      else router.replace('/');
       return;
     }
-    if (status === 'approved') router.replace('/(app)' as never);
-    else if (status === 'pending') router.replace('/pending' as never);
-    else if (status === 'logged_out' || status === 'network_error') router.replace('/' as never);
-  }, [initialResponseResolved, pathname, router, status]);
+    if (status !== 'approved' || !response) return;
+    const { identifier, content } = response.notification.request;
+    if (handledResponse.current === identifier) return;
+    handledResponse.current = identifier;
+    const destination = getSafeNotificationRoute(content.data?.route) ?? '/(app)';
+    if (destination !== '/(app)' || pathname !== '/') router.push(destination as never);
+  }, [pathname, response, router, status]);
   return null;
 }
 
@@ -145,6 +148,6 @@ function getSafeNotificationRoute(value: unknown): string | null {
 
   if (/^\/round\/\d+(?:\/(?:submit|vote))?\/?$/.test(route)) return route.replace(/\/$/, '');
   if (/^\/season\/\d+\/recap\/?$/.test(route)) return route.replace(/\/$/, '');
-  if (route === '/profile' || /^\/profile\/[A-Za-z0-9_.-]+\/?$/.test(route)) return route.replace(/\/$/, '') || '/profile';
+  if (/^\/profile(?:\/[A-Za-z0-9_.-]+)?\/?$/.test(route)) return route.replace(/\/$/, '');
   return null;
 }
