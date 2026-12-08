@@ -7,9 +7,10 @@ import { AuthProvider, useAuth } from '@/context/auth';
 import { StatusBar } from 'expo-status-bar';
 import { OnboardingModal } from '@/components/onboarding-modal';
 import { SeasonWelcome } from '@/components/season-welcome';
+import { StartupSplash } from '@/components/startup-splash';
 import { enableNativePush } from '@/lib/native-push';
 
-SplashScreen.preventAutoHideAsync();
+if (Platform.OS !== 'web') void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -18,6 +19,7 @@ export default function RootLayout() {
       <AuthProvider>
         <StatusBar style="light" />
         <AuthStack />
+        {Platform.OS !== 'web' && <StartupSplash />}
       </AuthProvider>
     </ThemeProvider>
   );
@@ -26,15 +28,6 @@ export default function RootLayout() {
 function AuthStack() {
   const { status, user, onboarding, seasonWelcome, acknowledgeSeasonWelcome, acknowledgeNativePushPrompt } = useAuth();
   const isStaff = Boolean(user?.is_staff || user?.is_superuser);
-  const splashHidden = useRef(false);
-
-  useEffect(() => {
-    if (Platform.OS === 'web' || status === 'booting' || splashHidden.current) return;
-    splashHidden.current = true;
-    void SplashScreen.hideAsync().catch((error) => {
-      if (__DEV__) console.warn('QueueUp splash screen could not be hidden:', error);
-    });
-  }, [status]);
 
   const showNativePushPrompt = status === 'approved' && !seasonWelcome && onboarding?.native_push_prompt_seen === false && !onboarding.native_notifications_enabled;
   const handleEnableNotifications = async () => {

@@ -84,6 +84,7 @@ test('Home prompt stays hidden for users who already enabled notifications', () 
     '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => auth },
     '@/components/onboarding-modal': { OnboardingModal: 'OnboardingModal' },
     '@/components/season-welcome': { SeasonWelcome: 'SeasonWelcome' },
+    '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
     '@/lib/native-push': {},
   });
   const authStack = Layout().props.children.props.children[1];
@@ -96,6 +97,46 @@ test('Home prompt stays hidden for users who already enabled notifications', () 
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: true }), false);
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: false }, 'pending'), false);
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: false }, 'approved', { id: 4 }), false);
+});
+
+test('startup hands off to the patterned splash without holding up a fast session check', () => {
+  let status = 'booting';
+  let pathname = '/native-entry';
+  let hideCalls = 0;
+  let ref = { current: false };
+  let effect;
+  const { StartupSplash } = load('src/components/startup-splash.tsx', {
+    react: {
+      useCallback: (callback) => callback,
+      useEffect: (callback) => { effect = callback; },
+      useRef: () => ref,
+    },
+    'react-native': { Image: 'Image', View: 'View', StyleSheet: { create: (styles) => styles } },
+    'expo-router': { usePathname: () => pathname },
+    'expo-splash-screen': { hideAsync: async () => { hideCalls++; } },
+    '@/context/auth': { useAuth: () => ({ status }) },
+    '@/components/welcome-background': { WelcomeBackground: 'WelcomeBackground' },
+    '../../assets/images/queueup-logo-transparent.png': 'logo',
+  });
+
+  const splash = StartupSplash();
+  assert.equal(splash.props.children[0].type, 'WelcomeBackground');
+  effect();
+  assert.equal(hideCalls, 0);
+  splash.props.onLayout();
+  assert.equal(hideCalls, 1);
+
+  status = 'approved';
+  assert.ok(StartupSplash());
+  pathname = '/';
+  assert.equal(StartupSplash(), null);
+  effect();
+  assert.equal(hideCalls, 1);
+
+  ref = { current: false };
+  assert.equal(StartupSplash(), null);
+  effect();
+  assert.equal(hideCalls, 2);
 });
 
 function setupNavigation({ initialPath = '/', initialStatus = 'approved', initialRoute } = {}) {
@@ -146,6 +187,7 @@ function setupNavigation({ initialPath = '/', initialStatus = 'approved', initia
     '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => ({ status, user: { is_staff: true } }) },
     '@/components/onboarding-modal': { OnboardingModal: 'OnboardingModal' },
     '@/components/season-welcome': { SeasonWelcome: 'SeasonWelcome' },
+    '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
     '@/lib/native-push': {},
   });
   const authStack = Layout().props.children.props.children[1];
