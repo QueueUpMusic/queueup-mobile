@@ -1,6 +1,7 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { acknowledgeNativePushPrompt, clearCsrfToken, getCsrfToken, getOnboarding, getProfile, getSession, login as apiLogin, logout as apiLogout, signup as apiSignup } from '@/lib/api';
-import { ApiError, AuthStatus, OnboardingResponse, SessionResponse, SessionUser } from '@/types';
+import { AppState } from 'react-native';
+import { acknowledgeNativePushPrompt, acknowledgeSeasonWelcome as apiAcknowledgeSeasonWelcome, clearCsrfToken, getCsrfToken, getOnboarding, getProfile, getSeasons, getSession, login as apiLogin, logout as apiLogout, signup as apiSignup } from '@/lib/api';
+import { ApiError, AuthStatus, OnboardingResponse, SeasonSummary, SessionResponse, SessionUser } from '@/types';
 import { addNativePushTokenListener, refreshNativePushRegistration, unregisterNativePush } from '@/lib/native-push';
 import * as Network from 'expo-network';
 
@@ -10,6 +11,8 @@ type AuthContextValue = {
   profilePictureUrl: string | null;
   refreshProfilePicture: () => Promise<void>;
   onboarding: OnboardingResponse | null;
+  seasonWelcome: SeasonSummary | null;
+  acknowledgeSeasonWelcome: (seasonId: number) => Promise<void>;
   acknowledgeNativePushPrompt: () => Promise<void>;
   error: ApiError | null;
   refresh: (options?: { silent?: boolean }) => Promise<void>;
@@ -28,7 +31,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [status, setStatus] = useState<AuthStatus>('booting');
   const [user, setUser] = useState<SessionUser | null>(null);
   const [profilePictureUrl, setProfilePictureUrl] = useState<string | null>(null);
-  const [onboarding, setOnboarding] = useState<OnboardingResponse | null>(null);
+  const [onboardingState, setOnboardingState] = useState<{
+    userId: number;
+    data: OnboardingResponse;
+    season: SeasonSummary | null;
+  } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const authGeneration = useRef(0);
   const logoutInFlight = useRef(false);
@@ -55,6 +62,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (apiError.statusCode === 401) {
         setUser(null);
         setProfilePictureUrl(null);
+        setOnboardingState(null);
         setStatus('logged_out');
       } else if (!silent) {
         const networkState = await Network.getNetworkStateAsync().catch(() => null);
@@ -97,28 +105,81 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => { active = false; };
   }, [status, user?.username]);
 
+  const userId = user?.id;
+  const currentOnboarding = onboardingState?.userId === userId ? onboardingState : null;
+  const onboarding = currentOnboarding?.data ?? null;
+  const seasonWelcome = status === 'approved' && onboarding?.season_welcome?.acknowledged === false
+    ? currentOnboarding?.season ?? null
+    : null;
+
   const acknowledgePrompt = useCallback(async () => {
     const generation = authGeneration.current;
     await acknowledgeNativePushPrompt();
     if (generation !== authGeneration.current) return;
-    setOnboarding((current) => current ? { ...current, native_push_prompt_seen: true } : current);
-  }, []);
+    setOnboardingState((current) => {
+      if (!current || current.userId !== userId) return current;
+      return { ...current, data: { ...current.data, native_push_prompt_seen: true } };
+    });
+  }, [userId]);
+
+  const acknowledgeWelcome = useCallback(async (seasonId: number) => {
+    const generation = authGeneration.current;
+    await apiAcknowledgeSeasonWelcome(seasonId);
+    if (generation !== authGeneration.current) return;
+    setOnboardingState((current) => {
+      const welcome = current?.data.season_welcome;
+      if (!current || current.userId !== userId || welcome?.season_id !== seasonId) return current;
+      return { ...current, data: { ...current.data, season_welcome: { ...welcome, acknowledged: true } } };
+    });
+  }, [userId]);
 
   useEffect(() => {
-    if ((status !== 'approved' && status !== 'pending') || !user?.username) return;
+    if ((status !== 'approved' && status !== 'pending') || userId === undefined) return;
     let active = true;
-    void getOnboarding().then((state) => {
-      if (!active) return;
-      setOnboarding(state);
-      if (state.native_notifications_enabled) void refreshNativePushRegistration().catch(() => {
-        // Existing opt-in remains intact; Settings can retry registration.
+    let latestRequest = 0;
+    let triedPushRegistration = false;
+    const load = async () => {
+      const request = ++latestRequest;
+      const generation = authGeneration.current;
+      const isCurrent = () => active && request === latestRequest && generation === authGeneration.current;
+      const data = await getOnboarding().catch(() => null);
+      if (!data || !isCurrent()) return;
+      if (data.native_notifications_enabled && !triedPushRegistration) {
+        triedPushRegistration = true;
+        void refreshNativePushRegistration().catch(() => {
+          // Existing opt-in remains intact; Settings can retry registration.
+        });
+      }
+      const welcome = data.season_welcome;
+      const seasons = status === 'approved' && welcome && !welcome.acknowledged
+        ? await getSeasons().catch(() => null)
+        : null;
+      if (!isCurrent()) return;
+      setOnboardingState((current) => {
+        const previous = current?.userId === userId ? current : null;
+        const sameSeason = welcome && previous?.data.season_welcome?.season_id === welcome.season_id;
+        const season = seasons?.seasons.find(({ id }) => id === welcome?.season_id);
+        // A refresh may have started before an acknowledgement finished saving.
+        return {
+          userId,
+          data: {
+            ...data,
+            native_push_prompt_seen: data.native_push_prompt_seen || previous?.data.native_push_prompt_seen === true,
+            season_welcome: sameSeason && previous.data.season_welcome?.acknowledged
+              ? { ...welcome, acknowledged: true }
+              : welcome,
+          },
+          season: season ?? (sameSeason ? previous.season : null),
+        };
       });
-    }).catch(() => {
-      // The notification invitation can wait for the next authenticated refresh.
-    });
+    };
+    void load();
+    const appStateListener = status === 'approved' ? AppState.addEventListener('change', (next) => {
+      if (next === 'active') void load();
+    }) : null;
     const tokenListener = addNativePushTokenListener();
-    return () => { active = false; tokenListener?.remove(); };
-  }, [status, user?.username]);
+    return () => { active = false; appStateListener?.remove(); tokenListener?.remove(); };
+  }, [status, userId]);
 
   const login = useCallback(async (username: string, password: string) => {
     await getCsrfToken();
@@ -150,7 +211,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       clearCsrfToken();
       setUser(null);
       setProfilePictureUrl(null);
-      setOnboarding(null);
+      setOnboardingState(null);
       setError(null);
       setStatus('logged_out');
     } finally {
@@ -169,7 +230,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [user]);
 
-  const value = useMemo(() => ({ status, user, profilePictureUrl, refreshProfilePicture, onboarding, acknowledgeNativePushPrompt: acknowledgePrompt, error, refresh, login, signup, logout }), [status, user, profilePictureUrl, refreshProfilePicture, onboarding, acknowledgePrompt, error, refresh, login, signup, logout]);
+  const value = useMemo(() => ({
+    status, user, profilePictureUrl, refreshProfilePicture, onboarding, seasonWelcome,
+    acknowledgeSeasonWelcome: acknowledgeWelcome, acknowledgeNativePushPrompt: acknowledgePrompt,
+    error, refresh, login, signup, logout,
+  }), [status, user, profilePictureUrl, refreshProfilePicture, onboarding, seasonWelcome, acknowledgeWelcome, acknowledgePrompt, error, refresh, login, signup, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

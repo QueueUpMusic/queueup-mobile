@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, Radii, Spacing } from '@/constants/theme';
@@ -11,7 +11,12 @@ function BellIcon() {
   </Svg>;
 }
 
-export function NativePushOptInModal({ visible, onEnable, onDismiss }: { visible: boolean; onEnable: () => Promise<{ message?: string; keepOpen?: boolean }>; onDismiss: () => Promise<void> }) {
+export function OnboardingModal({ showPushPrompt, onEnable, onDismiss, children }: {
+  showPushPrompt: boolean;
+  onEnable: () => Promise<{ message?: string; keepOpen?: boolean }>;
+  onDismiss: () => Promise<void>;
+  children?: ReactNode;
+}) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,15 +39,15 @@ export function NativePushOptInModal({ visible, onEnable, onDismiss }: { visible
     }
   };
 
-  return <Modal animationType="fade" onRequestClose={() => { void choose(false); }} presentationStyle="overFullScreen" transparent visible={visible}>
-    <View style={styles.backdrop}><View style={styles.card}>
+  return <Modal animationType="fade" onRequestClose={() => { if (!children) void choose(false); }} presentationStyle="overFullScreen" transparent visible={Boolean(children) || showPushPrompt}>
+    {children ?? (showPushPrompt ? <View style={styles.backdrop}><View accessibilityViewIsModal style={styles.card}>
       <View style={styles.icon}><BellIcon /></View>
       <Text style={styles.title}>Stay in the loop</Text>
       <Text style={styles.body}>Get notified when submissions open, voting starts, results are revealed, and other QueueUp updates are ready.</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <Pressable accessibilityRole="button" disabled={saving} onPress={() => void choose(true)} style={({ pressed }) => [styles.primary, pressed && styles.pressed, saving && styles.disabled]}>{saving ? <ActivityIndicator color={colors.background} /> : <Text style={styles.primaryText}>Enable notifications</Text>}</Pressable>
       <Pressable accessibilityRole="button" disabled={saving} onPress={() => void choose(false)} style={({ pressed }) => [styles.secondary, pressed && styles.pressed, saving && styles.disabled]}><Text style={styles.secondaryText}>Not now</Text></Pressable>
-    </View></View>
+    </View></View> : null)}
   </Modal>;
 }
 

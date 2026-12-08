@@ -206,6 +206,14 @@ export async function getOnboarding(): Promise<OnboardingResponse> {
   return apiGet<OnboardingResponse>('onboarding/');
 }
 
+export async function acknowledgeSeasonWelcome(seasonId: number): Promise<void> {
+  // Use the website's season-specific route so a rollover cannot acknowledge a different season.
+  const response = await sendJsonMutation(`${getCurrentServer()}/api/seasons/${seasonId}/welcome-seen/`, 'POST');
+  if (!response.ok || (await response.json())?.ok !== true) {
+    throw ApiError.fromHttpStatus(response.status, 'Unable to acknowledge the season welcome.');
+  }
+}
+
 export function acknowledgeNativePushPrompt(): Promise<{ native_push_prompt_seen: boolean }> {
   return apiMutation('onboarding/native-push-prompt/', 'POST');
 }
@@ -325,10 +333,10 @@ async function ensureCsrfToken(): Promise<string> {
   return csrfToken ?? getCsrfToken();
 }
 
-export async function apiMutation<T, U = unknown>(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: U): Promise<T> {
-  const token = await ensureCsrfToken();
+async function sendJsonMutation(url: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): Promise<Response> {
   try {
-    const response = await fetch(buildUrl(path), {
+    const token = await ensureCsrfToken();
+    return await fetch(url, {
       ...defaultFetchOptions,
       method,
       headers: {
@@ -340,11 +348,15 @@ export async function apiMutation<T, U = unknown>(path: string, method: 'POST' |
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    return (await handleResponse<T>(response)).data;
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw ApiError.networkError(error instanceof Error ? error.message : 'Unknown API error');
   }
+}
+
+export async function apiMutation<T, U = unknown>(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: U): Promise<T> {
+  const response = await sendJsonMutation(buildUrl(path), method, body);
+  return (await handleResponse<T>(response)).data;
 }
 
 export async function apiRawUpload<T>(path: string, body: ArrayBuffer, filename: string, contentType: string): Promise<T> {

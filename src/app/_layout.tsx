@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import * as Notifications from 'expo-notifications';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { StatusBar } from 'expo-status-bar';
-import { NativePushOptInModal } from '@/components/native-push-opt-in-modal';
+import { OnboardingModal } from '@/components/onboarding-modal';
+import { SeasonWelcome } from '@/components/season-welcome';
 import { enableNativePush } from '@/lib/native-push';
 
 SplashScreen.preventAutoHideAsync();
@@ -23,7 +24,7 @@ export default function RootLayout() {
 }
 
 function AuthStack() {
-  const { status, user, onboarding, acknowledgeNativePushPrompt } = useAuth();
+  const { status, user, onboarding, seasonWelcome, acknowledgeSeasonWelcome, acknowledgeNativePushPrompt } = useAuth();
   const isStaff = Boolean(user?.is_staff || user?.is_superuser);
   const splashHidden = useRef(false);
 
@@ -35,7 +36,7 @@ function AuthStack() {
     });
   }, [status]);
 
-  const showNativePushPrompt = status === 'approved' && onboarding?.native_push_prompt_seen === false && !onboarding.native_notifications_enabled;
+  const showNativePushPrompt = status === 'approved' && !seasonWelcome && onboarding?.native_push_prompt_seen === false && !onboarding.native_notifications_enabled;
   const handleEnableNotifications = async () => {
     const result = await enableNativePush();
     if (result.status === 'failed') return { message: result.message ?? 'We could not enable notifications right now.', keepOpen: true };
@@ -84,7 +85,10 @@ function AuthStack() {
       <Stack.Screen name="profile/edit" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="settings" />
     </Stack.Protected>
-  </Stack><NativePushOptInModal visible={showNativePushPrompt} onEnable={handleEnableNotifications} onDismiss={handleDismissNotifications} /></>;
+  </Stack><OnboardingModal showPushPrompt={showNativePushPrompt} onEnable={handleEnableNotifications} onDismiss={handleDismissNotifications}>
+    {seasonWelcome ? <SeasonWelcome key={`${user?.id}:${seasonWelcome.id}`} season={seasonWelcome} onEnter={acknowledgeSeasonWelcome} /> : null}
+  </OnboardingModal>
+  </>;
 }
 
 function NotificationNavigation() {

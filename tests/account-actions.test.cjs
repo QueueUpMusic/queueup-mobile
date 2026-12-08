@@ -115,10 +115,16 @@ test('logout failure is handled and the user can retry', async () => {
   assert.equal(app.calls.filter(([name]) => name === 'logout').length, 2);
 });
 
-function authSetup({ apiLogout = async () => {}, getSession = async () => ({ user: { username: 'tester', approved: false } }) } = {}) {
+function authSetup({
+  apiLogout = async () => {},
+  getSession = async () => ({ user: { username: 'tester', approved: false } }),
+  onboardingApi = {},
+} = {}) {
   const state = [];
   const refs = [];
   const calls = [];
+  const effects = [];
+  let onAppStateChange;
   let si = 0;
   let ri = 0;
   const { AuthProvider } = load('src/context/auth.tsx', {
@@ -128,25 +134,35 @@ function authSetup({ apiLogout = async () => {}, getSession = async () => ({ use
       useState: (value) => {
         const index = si++;
         if (!(index in state)) state[index] = value;
-        return [state[index], (next) => { state[index] = next; }];
+        return [state[index], (next) => { state[index] = typeof next === 'function' ? next(state[index]) : next; }];
       },
-      useCallback: (callback) => callback, useMemo: (callback) => callback(), useEffect: () => {},
+      useCallback: (callback) => callback,
+      useMemo: (callback) => callback(),
+      useEffect: (effect) => { effects.push(effect); },
     },
+    'react-native': { AppState: { addEventListener: (event, listener) => { onAppStateChange = listener; return { remove() {} }; } } },
     '@/lib/api': {
       getSession,
       getCsrfToken: async () => { calls.push('csrf'); },
       logout: async () => { calls.push('logout'); await apiLogout(); },
       clearCsrfToken: () => { calls.push('clearCsrf'); },
+      getProfile: async () => ({ player: {} }),
+      ...onboardingApi,
     },
-    '@/lib/native-push': { unregisterNativePush: async () => { calls.push('unregister'); } },
+    '@/lib/native-push': { unregisterNativePush: async () => { calls.push('unregister'); }, addNativePushTokenListener() {} },
     '@/types': { ApiError: class extends Error {} },
     'expo-network': {},
   });
   const render = () => {
     si = ri = 0;
+    effects.length = 0;
     return AuthProvider({ children: null }).props.value;
   };
-  return { render, calls };
+  return {
+    render, calls,
+    startAuthenticatedEffects: () => effects.slice(2).forEach((effect) => effect()),
+    foreground: () => onAppStateChange('active'),
+  };
 }
 
 test('existing logout clears local auth, profile, onboarding and CSRF; refresh cannot restore a stale session', async () => {
@@ -190,4 +206,47 @@ test('failed logout preserves the authenticated state and can be retried', async
   fail = false;
   await app.render().logout();
   assert.equal(app.render().status, 'logged_out');
+});
+
+test('a season welcome uses the matching banner and stays dismissed after a stale foreground refresh', async () => {
+  const first = { id: 4, name: 'First season', description: 'First welcome', banner_url: '/media/first.png' };
+  const next = { id: 5, name: 'Next season', description: 'Next welcome', banner_url: '/media/next.png' };
+  const onboarding = (season, acknowledged = false) => ({
+    season_welcome: { season_id: season.id, name: season.name, acknowledged },
+  });
+  let getOnboarding = async () => onboarding(first);
+  const acknowledgements = [];
+  const app = authSetup({
+    getSession: async () => ({ user: { id: 1, username: 'tester', approved: true } }),
+    onboardingApi: {
+      getOnboarding: () => getOnboarding(),
+      getSeasons: async () => ({ seasons: [next, first] }),
+      acknowledgeSeasonWelcome: async (seasonId) => { acknowledgements.push(seasonId); },
+    },
+  });
+  await app.render().refresh();
+  app.render();
+  app.startAuthenticatedEffects();
+  await tick();
+  assert.equal(app.render().seasonWelcome, first);
+
+  let finishRefresh;
+  getOnboarding = () => new Promise((done) => { finishRefresh = done; });
+  app.foreground();
+  await app.render().acknowledgeSeasonWelcome(first.id);
+  assert.equal(app.render().seasonWelcome, null);
+  finishRefresh(onboarding(first));
+  await tick();
+  assert.equal(app.render().seasonWelcome, null);
+  assert.deepEqual(acknowledgements, [first.id]);
+
+  getOnboarding = async () => onboarding(next);
+  app.foreground();
+  await tick();
+  assert.equal(app.render().seasonWelcome, next);
+
+  getOnboarding = async () => onboarding(next, true);
+  app.foreground();
+  await tick();
+  assert.equal(app.render().seasonWelcome, null);
 });

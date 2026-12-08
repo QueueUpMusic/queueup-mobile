@@ -82,18 +82,20 @@ test('Home prompt stays hidden for users who already enabled notifications', () 
     'expo-notifications': {},
     'expo-status-bar': { StatusBar: 'StatusBar' },
     '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => auth },
-    '@/components/native-push-opt-in-modal': { NativePushOptInModal: 'Modal' },
+    '@/components/onboarding-modal': { OnboardingModal: 'OnboardingModal' },
+    '@/components/season-welcome': { SeasonWelcome: 'SeasonWelcome' },
     '@/lib/native-push': {},
   });
   const authStack = Layout().props.children.props.children[1];
-  const visible = (onboarding, status = 'approved') => {
-    auth = { status, onboarding };
-    return authStack.type().props.children[2].props.visible;
+  const visible = (onboarding, status = 'approved', seasonWelcome = null) => {
+    auth = { status, onboarding, seasonWelcome };
+    return authStack.type().props.children[2].props.showPushPrompt;
   };
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: false }), true);
   assert.equal(visible({ native_push_prompt_seen: true, native_notifications_enabled: true }), false);
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: true }), false);
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: false }, 'pending'), false);
+  assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: false }, 'approved', { id: 4 }), false);
 });
 
 function setupNavigation({ initialPath = '/', initialStatus = 'approved', initialRoute } = {}) {
@@ -142,7 +144,8 @@ function setupNavigation({ initialPath = '/', initialStatus = 'approved', initia
     },
     'expo-status-bar': { StatusBar: 'StatusBar' },
     '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => ({ status, user: { is_staff: true } }) },
-    '@/components/native-push-opt-in-modal': { NativePushOptInModal: 'Modal' },
+    '@/components/onboarding-modal': { OnboardingModal: 'OnboardingModal' },
+    '@/components/season-welcome': { SeasonWelcome: 'SeasonWelcome' },
     '@/lib/native-push': {},
   });
   const authStack = Layout().props.children.props.children[1];
