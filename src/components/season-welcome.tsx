@@ -52,7 +52,7 @@ export function SeasonWelcome({ season, onEnter }: {
             <Text style={styles.description}>{season.description || defaultDescription}</Text>
             <ErrorMessage message={error} />
             <Action disabled={saving} onPress={() => void enter()}>
-              {saving ? 'Saving…' : 'Enter the season'}
+              Enter the season
             </Action>
           </View>
         </ScrollView>
