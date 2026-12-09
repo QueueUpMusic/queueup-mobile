@@ -4,13 +4,20 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brand } from '@/components/auth-ui';
 import { PlayerAvatar } from '@/components/player-avatar';
+import { WebPlayerHeader } from '@/components/web-player-header';
 import { colors, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
+import { useWebHeaderNavigation } from '@/hooks/use-web-header-navigation';
 
 type PlayerHeaderProps = PropsWithChildren<{ leftAction?: ReactNode; rightAction?: ReactNode; showAvatar?: boolean }>;
 
 /** The authenticated header owns the top inset and leaves an action slot for the future avatar. */
-export function PlayerHeader({ leftAction, rightAction, showAvatar = true }: PlayerHeaderProps) {
+export function PlayerHeader(props: PlayerHeaderProps) {
+  const showHeaderNavigation = useWebHeaderNavigation();
+  return showHeaderNavigation ? <WebPlayerHeader {...props} /> : <CompactPlayerHeader {...props} />;
+}
+
+function CompactPlayerHeader({ leftAction, rightAction, showAvatar = true }: PlayerHeaderProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profilePictureUrl, user } = useAuth();

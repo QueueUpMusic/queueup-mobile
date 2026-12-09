@@ -21,6 +21,7 @@ function setup(screen) {
     ['ActivityIndicator', 'RefreshControl', 'ScrollView', 'Text', 'View'].map((name) => [name, name])
   );
   native.StyleSheet = { create: (styles) => styles };
+  native.Platform = { OS: 'ios' };
   const mocks = {
     react: {
       useState(initial) {

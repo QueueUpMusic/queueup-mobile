@@ -12,6 +12,7 @@ import { colors, Radii, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { getProfile } from '@/lib/api';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
+import { useWebHeaderNavigation } from '@/hooks/use-web-header-navigation';
 import { ApiError, ProfileBadge, ProfileResponse } from '@/types';
 import { resolveServerUrl } from '@/config/server';
 
@@ -53,7 +54,8 @@ function AnalyticsList({ title, values, wide }: { title: string; values: [string
 }
 
 function ProfileHeader({ onBack }: { onBack: () => void }) {
-  return <PlayerHeader leftAction={<Pressable accessibilityLabel="Go back" accessibilityRole="button" hitSlop={8} onPress={onBack} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}><ChevronLeft color={colors.brand} size={24} /></Pressable>} showAvatar={false} />;
+  const showBack = !useWebHeaderNavigation();
+  return <PlayerHeader leftAction={showBack ? <Pressable accessibilityLabel="Go back" accessibilityRole="button" hitSlop={8} onPress={onBack} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}><ChevronLeft color={colors.brand} size={24} /></Pressable> : null} showAvatar={false} />;
 }
 
 export function ProfileScreen() {

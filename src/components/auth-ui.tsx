@@ -1,12 +1,36 @@
-import { PropsWithChildren } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { PropsWithChildren, ReactNode } from 'react';
+import { Image, Platform, Pressable, StyleSheet, Text, TextInput, TextInputProps, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, Radii, Spacing } from '@/constants/theme';
 
 const logo = require('../../assets/images/queueup-logo.png');
 
-export function AuthFrame({ children }: PropsWithChildren) {
-  return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}><View style={[styles.content, Platform.OS === 'web' && styles.webFrame]}>{children}</View></SafeAreaView>;
+type AuthIntro = { title: string; subtitle: string };
+
+export function AuthFrame({ children, intro }: PropsWithChildren<{ intro?: AuthIntro }>) {
+  if (Platform.OS === 'web' && intro) {
+    return <SafeAreaView style={[styles.safe, styles.webSplitSafe]} edges={['top', 'bottom']}>
+      <AuthColumns intro={<>
+        <Brand compact />
+        <Text accessibilityRole="header" style={styles.webIntroHeading}>{intro.title}</Text>
+        <Text style={styles.webIntroSubtitle}>{intro.subtitle}</Text>
+      </>}>{children}</AuthColumns>
+    </SafeAreaView>;
+  }
+
+  return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}><View style={[styles.content, Platform.OS === 'web' && styles.webFrame]}>
+    {intro ? <><Brand /><Text style={styles.heading}>{intro.title}</Text><Text style={styles.subheading}>{intro.subtitle}</Text></> : null}
+    {children}
+  </View></SafeAreaView>;
+}
+
+export function AuthColumns({ children, intro }: PropsWithChildren<{ intro: ReactNode }>) {
+  const { width } = useWindowDimensions();
+  const wide = width >= 760;
+  return <View style={[styles.webColumns, wide && styles.webColumnsWide]}>
+    <View style={[styles.webIntro, wide && styles.webColumnWide]}>{intro}</View>
+    <View style={[styles.webForm, wide && styles.webColumnWide]}>{children}</View>
+  </View>;
 }
 
 export function Brand({ compact = false }: { compact?: boolean }) { return <View style={[styles.brandRow, compact && styles.compactBrandRow]}><Image accessibilityLabel="QueueUp logo" source={logo} style={styles.logo} /><Text style={styles.brand}>QueueUp</Text></View>; }
@@ -25,6 +49,14 @@ export const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: Spacing.xl, paddingVertical: Spacing.xxl, justifyContent: 'center' },
   webFrame: { maxWidth: 408 },
+  webSplitSafe: { justifyContent: 'center' },
+  webColumns: { alignItems: 'center', alignSelf: 'center', gap: Spacing.xxl, maxWidth: 980, padding: Spacing.xl, width: '100%' },
+  webColumnsWide: { flexDirection: 'row', gap: Spacing.xxl, justifyContent: 'space-evenly' },
+  webColumnWide: { flex: 1, minWidth: 0 },
+  webIntro: { alignItems: 'center', gap: Spacing.md, maxWidth: 400, width: '100%' },
+  webIntroHeading: { color: colors.text, fontSize: 40, fontWeight: '900', letterSpacing: -1.2, textAlign: 'center' },
+  webIntroSubtitle: { color: colors.textMuted, fontSize: 17, lineHeight: 24, maxWidth: 320, textAlign: 'center' },
+  webForm: { backgroundColor: colors.surface, borderColor: colors.borderSoft, borderRadius: Radii.large, borderWidth: 1, maxWidth: 420, padding: Spacing.lg, width: '100%' },
   brandRow: { alignItems: 'center', flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.xxl },
   compactBrandRow: { marginBottom: 0 },
   logo: { width: 48, height: 48, borderRadius: Radii.small },

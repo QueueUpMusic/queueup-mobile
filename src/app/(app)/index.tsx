@@ -197,13 +197,40 @@ export default function HomeScreen() {
   const current = dashboard?.current_round;
   const results = dashboard?.results_round;
   const recapSeason = homeRecap?.nextSeasonStartsAt && now >= Date.parse(homeRecap.nextSeasonStartsAt) ? null : homeRecap?.season;
-  return <View style={styles.screen}><PlayerHeader /><ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl colors={[colors.brand]} onRefresh={() => void load(true)} refreshing={refreshing} tintColor={colors.brand} />} style={styles.scroll}>{error ? <Text style={styles.muted}>Some updates may be unavailable. Pull to try again.</Text> : null}{dashboard?.countdowns?.length ? <HomepageCountdowns countdowns={dashboard.countdowns} now={now} /> : null}{recapSeason ? <RecapBanner season={recapSeason} /> : null}{current ? <><Text style={styles.section}>Current round</Text><RoundCard now={now} ballotComplete={currentBallotComplete} round={current} submission={dashboard?.my_submission ?? null} /></> : null}{results ? <><Text style={styles.section}>Recent results</Text><RoundCard now={now} isResults round={results} submission={null} /></> : null}{!current && !results ? <View style={styles.empty}><Text style={styles.title}>No round yet</Text><Text style={styles.body}>There isn’t a current or recently revealed round to show.</Text></View> : null}</ScrollView></View>;
+  const webRoundPair = Platform.OS === 'web' && Boolean(current && results);
+  const currentRound = current ? <>
+    <Text style={styles.section}>Current round</Text>
+    <RoundCard now={now} ballotComplete={currentBallotComplete} round={current} submission={dashboard?.my_submission ?? null} />
+  </> : null;
+  const previousRound = results ? <>
+    <Text style={styles.section}>{webRoundPair ? 'Previous round' : 'Recent results'}</Text>
+    <RoundCard now={now} isResults round={results} submission={null} />
+  </> : null;
+
+  return <View style={styles.screen}>
+    <PlayerHeader />
+    <ScrollView contentContainerStyle={[styles.content, webRoundPair && styles.webContent]}
+      refreshControl={<RefreshControl colors={[colors.brand]} onRefresh={() => void load(true)} refreshing={refreshing} tintColor={colors.brand} />}
+      style={styles.scroll}>
+      {error ? <Text style={styles.muted}>Some updates may be unavailable. Pull to try again.</Text> : null}
+      {dashboard?.countdowns?.length ? <HomepageCountdowns countdowns={dashboard.countdowns} now={now} /> : null}
+      {recapSeason ? <RecapBanner season={recapSeason} /> : null}
+      {webRoundPair ? <View style={styles.webRounds}>
+        <View style={styles.webRoundColumn}>{currentRound}</View>
+        <View style={styles.webRoundColumn}>{previousRound}</View>
+      </View> : <>{currentRound}{previousRound}</>}
+      {!current && !results ? <View style={styles.empty}><Text style={styles.title}>No round yet</Text><Text style={styles.body}>There isn’t a current or recently revealed round to show.</Text></View> : null}
+    </ScrollView>
+  </View>;
 }
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: colors.background, flex: 1 },
   scroll: { flex: 1 },
   content: { alignSelf: 'center', flexGrow: 1, gap: Spacing.md, maxWidth: 800, padding: Spacing.lg, paddingBottom: 40, width: '100%' },
+  webContent: { maxWidth: 1200 },
+  webRounds: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xl },
+  webRoundColumn: { flexBasis: 380, flexGrow: 1, flexShrink: 1, gap: Spacing.md, maxWidth: '100%', minWidth: 0 },
   centerState: { flex: 1, justifyContent: 'center', padding: Spacing.xl },
   section: { color: colors.textMuted, fontSize: 14, fontWeight: '700', letterSpacing: 1, marginTop: Spacing.lg, textTransform: 'uppercase' },
   card: { backgroundColor: colors.surfaceElevated, borderColor: colors.borderSoft, borderRadius: Radii.large, borderWidth: 1, gap: Spacing.lg, overflow: 'hidden', padding: Spacing.lg },
