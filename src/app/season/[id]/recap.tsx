@@ -11,6 +11,7 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type ViewInstance,
 } from "react-native";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
@@ -272,7 +273,7 @@ function ShareCard({
   cardRef,
 }: {
   recap: SeasonRecapResponse;
-  cardRef: RefObject<View | null>;
+  cardRef: RefObject<ViewInstance | null>;
 }) {
   const intro = findSlide(recap.slides, "intro");
   const standing = findSlide(recap.slides, "standing");
@@ -725,7 +726,7 @@ export default function RecapScreen() {
   const [sharing, setSharing] = useState(false);
   const listRef = useRef<FlatList<RecapSlide>>(null);
   const [scrollX] = useState(() => new Animated.Value(0));
-  const shareCardRef = useRef<View>(null);
+  const shareCardRef = useRef<ViewInstance>(null);
   const requestInFlight = useRef(false);
   const load = useCallback(async () => {
     if (!id || requestInFlight.current) return;

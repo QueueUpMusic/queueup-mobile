@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { AdminReadList, styles } from "@/components/admin-read-list";
 import { AdminDateField } from "@/components/admin-date-field";
@@ -49,7 +49,7 @@ export function NotificationEditor() {
   const [mode, setMode] = useState<"now" | "scheduled">("now");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const send = async (action: string) => {
     if (action === "schedule" && !scheduledFor) {
       setError(ApiError.fromHttpStatus(400, "Choose a date and time to schedule this notification."));

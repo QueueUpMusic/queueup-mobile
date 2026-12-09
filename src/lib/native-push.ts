@@ -1,11 +1,21 @@
 import Constants from 'expo-constants';
-import * as Notifications from 'expo-notifications';
+import {
+  addPushTokenListener,
+  AndroidImportance,
+  type EventSubscription,
+  getExpoPushTokenAsync,
+  getPermissionsAsync,
+  requestPermissionsAsync,
+  scheduleNotificationAsync,
+  setNotificationChannelAsync,
+  setNotificationHandler,
+} from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { disableNativePushDevice, getNativePushDeviceStatus, registerNativePushDevice, unregisterNativePushDevice } from '@/lib/api';
 
 if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({
+  setNotificationHandler({
     handleNotification: async () => ({
       shouldPlaySound: false,
       shouldSetBadge: false,
@@ -40,9 +50,9 @@ async function installationId(): Promise<string> {
 async function resolveCurrentToken(): Promise<string | null> {
   if (registeredToken || Platform.OS === 'web' || !projectId()) return registeredToken;
   try {
-    const permission = await Notifications.getPermissionsAsync();
+    const permission = await getPermissionsAsync();
     if (permission.status !== 'granted') return null;
-    registeredToken = (await Notifications.getExpoPushTokenAsync({ projectId: projectId()! })).data;
+    registeredToken = (await getExpoPushTokenAsync({ projectId: projectId()! })).data;
     return registeredToken;
   } catch {
     return null;
@@ -58,7 +68,7 @@ export type NativePushStatus = {
 
 export async function getNativePushStatus(): Promise<NativePushStatus> {
   if (Platform.OS === 'web') return { permission: 'denied', registered: false };
-  const permission = (await Notifications.getPermissionsAsync()).status;
+  const permission = (await getPermissionsAsync()).status;
   let registered = Boolean(registeredToken);
   if (permission === 'granted' && projectId()) {
     try {
@@ -78,13 +88,13 @@ export async function getNativePushStatus(): Promise<NativePushStatus> {
 async function registerNativePushInternal(): Promise<void> {
   if (Platform.OS === 'web' || registrationPromise || !projectId()) return registrationPromise ?? Promise.resolve();
   registrationPromise = (async () => {
-    const permission = (await Notifications.getPermissionsAsync()).status;
+    const permission = (await getPermissionsAsync()).status;
     if (permission !== 'granted') return;
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', { name: 'QueueUp', importance: Notifications.AndroidImportance.DEFAULT, vibrationPattern: [0, 250, 250, 250] });
+      await setNotificationChannelAsync('default', { name: 'QueueUp', importance: AndroidImportance.DEFAULT, vibrationPattern: [0, 250, 250, 250] });
     }
     const id = projectId()!;
-    const token = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
+    const token = (await getExpoPushTokenAsync({ projectId: id })).data;
     await registerNativePushDevice({ expo_push_token: token, installation_id: await installationId(), platform: Platform.OS === 'ios' ? 'ios' : 'android', app_version: Constants.expoConfig?.version });
     registeredToken = token;
   })().finally(() => { registrationPromise = null; });
@@ -96,10 +106,10 @@ export async function enableNativePush(): Promise<{ status: 'enabled' | 'denied'
   try {
     // Android needs a channel before requesting notification permission.
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', { name: 'QueueUp', importance: Notifications.AndroidImportance.DEFAULT, vibrationPattern: [0, 250, 250, 250] });
+      await setNotificationChannelAsync('default', { name: 'QueueUp', importance: AndroidImportance.DEFAULT, vibrationPattern: [0, 250, 250, 250] });
     }
-    let permission = (await Notifications.getPermissionsAsync()).status;
-    if (permission !== 'granted') permission = (await Notifications.requestPermissionsAsync()).status;
+    let permission = (await getPermissionsAsync()).status;
+    if (permission !== 'granted') permission = (await requestPermissionsAsync()).status;
     if (permission !== 'granted') return { status: 'denied' };
     await registerNativePushInternal();
     if (!registeredToken) return { status: 'failed', message: 'QueueUp could not register this device.' };
@@ -110,7 +120,7 @@ export async function enableNativePush(): Promise<{ status: 'enabled' | 'denied'
 }
 
 export async function refreshNativePushRegistration(): Promise<void> {
-  const permission = await Notifications.getPermissionsAsync();
+  const permission = await getPermissionsAsync();
   if (permission.status === 'granted') await registerNativePushInternal();
 }
 
@@ -128,9 +138,9 @@ export async function disableNativePush(): Promise<void> {
   registeredToken = null;
 }
 
-export function addNativePushTokenListener(): Notifications.EventSubscription | null {
+export function addNativePushTokenListener(): EventSubscription | null {
   if (Platform.OS === 'web') return null;
-  return Notifications.addPushTokenListener(() => {
+  return addPushTokenListener(() => {
     if (registeredToken) void registerNativePushInternal().catch((error) => {
       if (__DEV__) console.warn('QueueUp push token refresh failed:', error);
     });
@@ -139,5 +149,5 @@ export function addNativePushTokenListener(): Notifications.EventSubscription | 
 
 export async function scheduleLocalTestNotification(): Promise<void> {
   if (!__DEV__) return;
-  await Notifications.scheduleNotificationAsync({ content: { title: 'QueueUp test notification', body: 'Local notification routing is ready.', data: { type: 'local_test', route: '/(app)' } }, trigger: null });
+  await scheduleNotificationAsync({ content: { title: 'QueueUp test notification', body: 'Local notification routing is ready.', data: { type: 'local_test', route: '/(app)' } }, trigger: null });
 }

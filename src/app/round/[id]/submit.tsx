@@ -553,7 +553,7 @@ export default function SubmitSongScreen() {
                   No songs found. Try another spelling, artist, album, or
                   Spotify link.
                 </Text>
-              ) : null
+              ) : undefined
             }
           />
         </KeyboardAvoidingView>
