@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
   FlatList,
@@ -15,6 +16,7 @@ import { Action, ErrorMessage } from "@/components/auth-ui";
 import { ChevronLeft, SearchIcon } from "@/components/queueup-icon";
 import { colors, Radii, Spacing } from "@/constants/theme";
 import { ApiError } from "@/types";
+import { backOrReplace } from "@/lib/navigation";
 export function AdminReadList<T>({
   title,
   description,
@@ -26,6 +28,7 @@ export function AdminReadList<T>({
   headerAction,
   reloadKey,
   keyExtractor,
+  searchEnabled = true,
 }: {
   title: string;
   description: string;
@@ -37,6 +40,7 @@ export function AdminReadList<T>({
   headerAction?: ReactNode;
   reloadKey?: number;
   keyExtractor?: (item: T, index: number) => string;
+  searchEnabled?: boolean;
 }) {
   const [items, setItems] = useState<T[] | null>(null);
   const [query, setQuery] = useState("");
@@ -118,7 +122,7 @@ export function AdminReadList<T>({
               {headerAction}
             </View>
             <Text style={styles.subtitle}>{description}</Text>
-            <View style={styles.search}>
+            {Platform.OS !== "web" || searchEnabled ? <View style={styles.search}>
               <SearchIcon color={colors.textMuted} size={19} />
               <TextInput
                 accessibilityLabel={`Search ${label.toLowerCase()}`}
@@ -133,7 +137,7 @@ export function AdminReadList<T>({
                 style={styles.input}
                 value={query}
               />
-            </View>
+            </View> : null}
           </View>
         }
         renderItem={({ item }) => (
@@ -158,7 +162,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
           accessibilityLabel="Go back"
           accessibilityRole="button"
           hitSlop={8}
-          onPress={() => router.back()}
+          onPress={() => backOrReplace(router, "/admin")}
           style={styles.backButton}
         >
           <ChevronLeft color={colors.text} />

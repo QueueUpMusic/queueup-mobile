@@ -1,3 +1,4 @@
+import { backOrReplace } from '@/lib/navigation';
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -329,7 +330,7 @@ export default function SubmitSongScreen() {
   if (loading)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header label="Home" onBack={() => router.back()} />
+        <Header label="Home" onBack={() => backOrReplace(router, '/')} />
         <View style={styles.center}>
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -338,7 +339,7 @@ export default function SubmitSongScreen() {
   if (error && !round)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header label="Home" onBack={() => router.back()} />
+        <Header label="Home" onBack={() => backOrReplace(router, '/')} />
         <View style={styles.center}>
           <Text style={styles.title}>Submission unavailable</Text>
           <ErrorMessage
@@ -364,7 +365,7 @@ export default function SubmitSongScreen() {
     canSubmit && !rulesAccepted && screen === "search" && !existingSubmission;
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-      <Header label="Home" onBack={() => router.back()} />
+      <Header label="Home" onBack={() => backOrReplace(router, '/')} />
       {screen === "success" && submitted ? (
         <View style={styles.successState}>
           <Text style={styles.successKicker}>SUBMISSION CONFIRMED</Text>

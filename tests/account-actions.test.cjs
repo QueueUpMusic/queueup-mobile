@@ -10,7 +10,7 @@ function load(file, mocks) {
   const code = ts.transpileModule(readFileSync(resolve(__dirname, '..', file), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
-  runInNewContext(code, { exports, URL, process, require: (name) => mocks[name] ?? require(name) });
+  runInNewContext(code, { exports, URL, process, require: (name) => mocks[name] ?? (name === '@/lib/alert' ? mocks['react-native'] : require(name)) });
   return exports;
 }
 

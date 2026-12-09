@@ -1,5 +1,7 @@
+import { backOrReplace } from '@/lib/navigation';
+import { Alert } from '@/lib/alert';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -98,7 +100,7 @@ export default function EditProfileScreen() {
       }
       await refreshSession();
       await refreshProfilePicture();
-      router.back();
+      backOrReplace(router, '/profile');
     } catch (cause) {
       const apiError = cause instanceof ApiError ? cause : ApiError.networkError('Unable to save your profile.');
       if (apiError.statusCode === 401) await refreshSession();
@@ -109,10 +111,10 @@ export default function EditProfileScreen() {
   };
 
   const currentPicture = photo?.uri ?? (photoRemoved ? null : resolveServerUrl(profile?.player.picture_url ?? null));
-  if (loading && !profile) return <SafeAreaView edges={['top', 'bottom']} style={styles.screen}><Header onBack={() => router.back()} /><View style={styles.center}><ActivityIndicator color={colors.brand} /></View></SafeAreaView>;
+  if (loading && !profile) return <SafeAreaView edges={['top', 'bottom']} style={styles.screen}><Header onBack={() => backOrReplace(router, '/profile')} /><View style={styles.center}><ActivityIndicator color={colors.brand} /></View></SafeAreaView>;
 
   return <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-    <Header onBack={() => router.back()} />
+    <Header onBack={() => backOrReplace(router, '/profile')} />
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>Edit profile</Text>

@@ -1,4 +1,5 @@
-import { Alert, Pressable, View, Text } from 'react-native';
+import { Alert } from '@/lib/alert';
+import { Platform, Pressable, View, Text } from 'react-native';
 import { useEffect, useState } from 'react';
 import { AdminReadList, styles } from '@/components/admin-read-list';
 import { PlayerAvatar } from '@/components/player-avatar';
@@ -40,6 +41,6 @@ export default function StaffPlayersScreen() {
       <StaffPlayerAvatar player={player} />
       <View style={{ flex: 1, gap: 2 }}><ProfileLink displayName={player.first_name || player.username} style={styles.name} username={player.username} /><Text style={styles.meta}>@{player.username} · {player.play_count} rounds{player.is_staff ? ' · Staff' : ''}{!player.approved ? ' · Waiting for approval' : ''}{!player.is_active ? ' · Inactive' : ''}</Text></View>
     </View>
-    <View style={styles.actions}>{!player.approved ? <Pressable disabled={busy === player.id} onPress={() => action(player, 'approve', 'Approve')}><Text style={styles.action}>Approve</Text></Pressable> : null}<Pressable disabled={busy === player.id} onPress={() => action(player, 'toggle_active', player.is_active ? 'Deactivate' : 'Reactivate')}><Text style={styles.action}>{player.is_active ? 'Deactivate' : 'Reactivate'}</Text></Pressable><Pressable disabled={busy === player.id} onPress={() => action(player, 'toggle_staff', player.is_staff ? 'Remove staff' : 'Make staff')}><Text style={styles.action}>{player.is_staff ? 'Remove staff' : 'Make staff'}</Text></Pressable></View>
+    <View style={styles.actions}>{!player.approved ? <Pressable accessibilityRole={Platform.OS === 'web' ? 'button' : undefined} disabled={busy === player.id} onPress={() => action(player, 'approve', 'Approve')}><Text style={styles.action}>Approve</Text></Pressable> : null}<Pressable accessibilityRole={Platform.OS === 'web' ? 'button' : undefined} disabled={busy === player.id} onPress={() => action(player, 'toggle_active', player.is_active ? 'Deactivate' : 'Reactivate')}><Text style={styles.action}>{player.is_active ? 'Deactivate' : 'Reactivate'}</Text></Pressable><Pressable accessibilityRole={Platform.OS === 'web' ? 'button' : undefined} disabled={busy === player.id} onPress={() => action(player, 'toggle_staff', player.is_staff ? 'Remove staff' : 'Make staff')}><Text style={styles.action}>{player.is_staff ? 'Remove staff' : 'Make staff'}</Text></Pressable></View>
   </>} title="Players" />;
 }

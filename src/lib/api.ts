@@ -5,7 +5,7 @@
  * Components should never manually prepend server URLs.
  */
 
-import { getApiBaseUrl, getCurrentServer } from '@/config/server';
+import { getApiBaseUrl, getCurrentServer, getServerRequestUrl } from '@/config/server';
 import { Platform } from 'react-native';
 import {
   ApiError,
@@ -208,7 +208,7 @@ export async function getOnboarding(): Promise<OnboardingResponse> {
 
 export async function acknowledgeSeasonWelcome(seasonId: number): Promise<void> {
   // Use the website's season-specific route so a rollover cannot acknowledge a different season.
-  const response = await sendJsonMutation(`${getCurrentServer()}/api/seasons/${seasonId}/welcome-seen/`, 'POST');
+  const response = await sendJsonMutation(getServerRequestUrl(`/api/seasons/${seasonId}/welcome-seen/`), 'POST');
   if (!response.ok || (await response.json())?.ok !== true) {
     throw ApiError.fromHttpStatus(response.status, 'Unable to acknowledge the season welcome.');
   }
@@ -413,7 +413,7 @@ export function login(payload: LoginPayload): Promise<SessionResponse> {
 export async function requestPasswordReset(email: string): Promise<void> {
   const token = await ensureCsrfToken();
   try {
-    const response = await fetch(`${getCurrentServer()}/password-reset/`, {
+    const response = await fetch(getServerRequestUrl('/password-reset/'), {
       ...defaultFetchOptions,
       method: 'POST',
       headers: {

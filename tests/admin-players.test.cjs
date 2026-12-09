@@ -10,13 +10,14 @@ function load(file, mocks) {
   const code = ts.transpileModule(readFileSync(resolve(__dirname, '..', file), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
-  runInNewContext(code, { exports, require: (name) => mocks[name] ?? require(name) });
+  runInNewContext(code, { exports, require: (name) => mocks[name] ?? (name === '@/lib/alert' ? mocks['react-native'] : require(name)) });
   return exports;
 }
 
 const tick = () => new Promise((done) => setImmediate(done));
 const native = Object.fromEntries(['View', 'Text', 'Pressable', 'FlatList', 'TextInput', 'RefreshControl', 'ActivityIndicator'].map((name) => [name, name]));
 native.StyleSheet = { create: (styles) => styles };
+native.Platform = { OS: 'ios' };
 
 test('player rows preserve newest-first API order while avatar profiles remain pending', async () => {
   const profiles = [];
@@ -77,6 +78,7 @@ function setupList(loadItems) {
     '@/components/auth-ui': {},
     '@/components/queueup-icon': {},
     '@/constants/theme': { colors: {}, Radii: {}, Spacing: {} },
+    '@/lib/navigation': {},
     '@/types': {},
   });
   return (reloadKey = 0) => {

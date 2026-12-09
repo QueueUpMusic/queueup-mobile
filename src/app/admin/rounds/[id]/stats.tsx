@@ -1,3 +1,4 @@
+import { backOrReplace } from '@/lib/navigation';
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -53,7 +54,7 @@ export default function RoundStatsScreen() {
           accessibilityLabel="Go back"
           accessibilityRole="button"
           hitSlop={8}
-          onPress={() => router.back()}
+          onPress={() => backOrReplace(router, '/admin/rounds')}
         >
           <ChevronLeft color={colors.text} />
         </Pressable>

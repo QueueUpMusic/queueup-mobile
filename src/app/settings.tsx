@@ -1,5 +1,6 @@
+import { backOrReplace } from '@/lib/navigation';
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight, ChevronLeft } from '@/components/queueup-icon';
@@ -17,7 +18,7 @@ export default function SettingsScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => {
-    void refreshPushStatus();
+    if (Platform.OS !== 'web') void refreshPushStatus();
   }, [refreshPushStatus]));
 
   const enableNotifications = async () => {
@@ -39,15 +40,15 @@ export default function SettingsScreen() {
   };
 
   return <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-    <View style={styles.header}><Pressable accessibilityLabel="Go back" accessibilityRole="button" hitSlop={8} onPress={() => router.back()} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><ChevronLeft color={colors.brand} size={24} /><Text style={styles.backLabel}>Profile</Text></Pressable><Text style={styles.headerTitle}>Settings</Text><View style={styles.headerSpacer} /></View>
-    <ScrollView contentContainerStyle={styles.content}><Text style={styles.title}>Settings</Text><Text style={styles.subtitle}>Manage your QueueUp experience.</Text>
-      <View style={styles.section}><Text style={styles.sectionTitle}>Notifications</Text><Text style={styles.sectionDescription}>{pushStatus?.permission === 'denied' ? 'Permission denied in device settings.' : pushStatus?.registered ? 'QueueUp notifications are enabled on this device.' : 'Get updates when rounds open, voting starts, and results are ready.'}</Text>
+    <View style={styles.header}><Pressable accessibilityLabel="Go back" accessibilityRole="button" hitSlop={8} onPress={() => backOrReplace(router, '/profile')} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><ChevronLeft color={colors.brand} size={24} /><Text style={styles.backLabel}>Profile</Text></Pressable><Text style={styles.headerTitle}>Settings</Text><View style={styles.headerSpacer} /></View>
+    <ScrollView contentContainerStyle={[styles.content, Platform.OS === 'web' && styles.webContent]}><Text style={styles.title}>Settings</Text><Text style={styles.subtitle}>Manage your QueueUp experience.</Text>
+      {Platform.OS !== 'web' ? <View style={styles.section}><Text style={styles.sectionTitle}>Notifications</Text><Text style={styles.sectionDescription}>{pushStatus?.permission === 'denied' ? 'Permission denied in device settings.' : pushStatus?.registered ? 'QueueUp notifications are enabled on this device.' : 'Get updates when rounds open, voting starts, and results are ready.'}</Text>
         {pushStatus?.permission === 'denied' ? <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}><Text style={styles.actionText}>Open system settings</Text></Pressable> : pushStatus?.registered ? <Pressable accessibilityRole="button" disabled={pushBusy} onPress={() => void disableNotifications()} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed, pushBusy && styles.disabled]}><Text style={styles.actionText}>{pushBusy ? 'Updating…' : 'Disable QueueUp notifications'}</Text></Pressable> : <Pressable accessibilityRole="button" disabled={pushBusy} onPress={() => void enableNotifications()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, pushBusy && styles.disabled]}><Text style={styles.primaryText}>{pushBusy ? 'Enabling…' : 'Enable notifications'}</Text></Pressable>}
-      </View>
+      </View> : null}
       <Pressable accessibilityHint="Opens information about QueueUp" accessibilityRole="button" onPress={() => router.push('/about' as never)} style={({ pressed }) => [styles.aboutButton, pressed && styles.pressed]}><View><Text style={styles.aboutTitle}>About this app</Text><Text style={styles.aboutCopy}>Version and app information</Text></View><ArrowRight color={colors.brandLight} size={20} /></Pressable>
       <View style={styles.divider} />
       <AccountActions />
-      {__DEV__ && <Pressable accessibilityRole="button" onPress={() => void scheduleLocalTestNotification().then(() => Alert.alert('Test notification scheduled', 'The local notification will appear shortly.')).catch(() => Alert.alert('Notification unavailable', 'Local notifications could not be scheduled on this device.'))} style={({ pressed }) => [styles.testButton, pressed && styles.pressed]}><Text style={styles.testButtonText}>Send local notification test</Text></Pressable>}
+      {__DEV__ && Platform.OS !== 'web' && <Pressable accessibilityRole="button" onPress={() => void scheduleLocalTestNotification().then(() => Alert.alert('Test notification scheduled', 'The local notification will appear shortly.')).catch(() => Alert.alert('Notification unavailable', 'Local notifications could not be scheduled on this device.'))} style={({ pressed }) => [styles.testButton, pressed && styles.pressed]}><Text style={styles.testButtonText}>Send local notification test</Text></Pressable>}
     </ScrollView>
   </SafeAreaView>;
 }
@@ -60,6 +61,7 @@ const styles = StyleSheet.create({
   headerTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
   headerSpacer: { minWidth: 84 },
   content: { gap: Spacing.md, padding: Spacing.xl },
+  webContent: { alignSelf: 'center', maxWidth: 640, width: '100%' },
   title: { color: colors.text, fontSize: 34, fontWeight: '900', letterSpacing: -1 },
   subtitle: { color: colors.textMuted, fontSize: 16, lineHeight: 24 },
   section: { backgroundColor: colors.surfaceElevated, borderColor: colors.border, borderRadius: Radii.medium, borderWidth: 1, gap: Spacing.sm, padding: Spacing.lg },

@@ -1,9 +1,11 @@
+import { backOrReplace } from '@/lib/navigation';
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
   Easing,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -384,7 +386,7 @@ export default function VoteScreen() {
   if (loading && !detail)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header onBack={() => router.back()} />
+        <Header onBack={() => backOrReplace(router, '/')} />
         <View style={styles.center}>
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -393,7 +395,7 @@ export default function VoteScreen() {
   if (error && !detail)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header onBack={() => router.back()} />
+        <Header onBack={() => backOrReplace(router, '/')} />
         <LockedState
           title="Voting unavailable"
           body={
@@ -409,7 +411,7 @@ export default function VoteScreen() {
   if (!isVoting)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header onBack={() => router.back()} />
+        <Header onBack={() => backOrReplace(router, '/')} />
         <LockedState
           title={
             detail.round.state === "locked"
@@ -427,7 +429,7 @@ export default function VoteScreen() {
   if (!tracks.length || detail.ballot.no_votable_songs)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header onBack={() => router.back()} />
+        <Header onBack={() => backOrReplace(router, '/')} />
         <LockedState
           title="Nothing to rate"
           body="There are no eligible songs on your ballot."
@@ -435,9 +437,17 @@ export default function VoteScreen() {
       </SafeAreaView>
     );
 
+  if (Platform.OS === "web" && showGuide) {
+    return (
+      <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
+        <VotingGuideModal onContinue={() => void continueFromGuide()} saving={savingGuide} />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-      <Header onBack={() => router.back()} />
+      <Header onBack={() => backOrReplace(router, '/')} />
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -532,7 +542,7 @@ export default function VoteScreen() {
           {saving ? <Text style={styles.saving}>Saving rating…</Text> : null}
           {error ? <ErrorMessage message={error.message} /> : null}
         </Animated.View>
-        {focused && tracks[index + 1] ? (
+        {Platform.OS !== "web" && focused && tracks[index + 1] ? (
           <View pointerEvents="none" style={styles.previewPreload}>
             <SpotifyEmbed trackId={tracks[index + 1].spotify_track_id} />
           </View>

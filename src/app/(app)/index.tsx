@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Action, ErrorMessage } from '@/components/auth-ui';
 import { PlayerHeader } from '@/components/player-header';
@@ -75,8 +75,11 @@ function RoundCard({ round, submission, isResults = false, ballotComplete = fals
     ? null
     : primaryLabel(round, isResults, ballotComplete);
   const isLocked = round.state === 'locked';
+  const web = Platform.OS === 'web';
+  const showWebDetails = !primary || (!isResults && round.state !== 'revealed');
+  const openRound = () => router.push(`/round/${round.id}` as never);
 
-  return <Pressable accessibilityLabel={`Open round: ${round.prompt}`} accessibilityRole="button" onPress={() => router.push(`/round/${round.id}` as never)} style={({ pressed }) => [styles.card, pressed && styles.pressedCard]}>
+  const content = <>
     <View style={styles.eyebrow}>
       <Text style={styles.seasonPill}>{round.season.name}</Text>
       <Text style={[styles.statePill, isLocked && styles.lockedPill]}>{roundStateLabel(round, isResults)}</Text>
@@ -99,10 +102,15 @@ function RoundCard({ round, submission, isResults = false, ballotComplete = fals
 
     {primary ? <Pressable accessibilityLabel={primary} accessibilityRole="button" onPress={(event) => { event.stopPropagation(); router.push((round.state === 'submitting' ? `/round/${round.id}/submit` : round.state === 'voting' ? `/round/${round.id}/vote` : `/round/${round.id}`) as never); }} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressedCard]}><Text style={styles.primaryButtonText}>{primary}</Text><ArrowRight color={colors.background} size={19} /></Pressable> : null}
 
-    <View style={styles.secondaryRow}>
+    {web ? (
+      showWebDetails
+        ? <Pressable accessibilityRole="button" onPress={openRound} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Round details</Text></Pressable>
+        : null
+    ) : <View style={styles.secondaryRow}>
       <View style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Round details</Text></View>
-    </View>
-  </Pressable>;
+    </View>}
+  </>;
+  return web ? <View style={styles.card}>{content}</View> : <Pressable accessibilityLabel={`Open round: ${round.prompt}`} accessibilityRole="button" onPress={openRound} style={({ pressed }) => [styles.card, pressed && styles.pressedCard]}>{content}</Pressable>;
 }
 
 export default function HomeScreen() {

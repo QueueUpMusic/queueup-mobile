@@ -39,6 +39,17 @@ export function AdminDateField({ label, value, onChangeText, onOpen, optional = 
     setPickerValue(date); onChangeText(serializeDate(date));
     if (Platform.OS === 'android') setVisible(false);
   };
+  if (Platform.OS === 'web') {
+    return <label className="queueup-admin-date">
+      <Text style={styles.label}>{label}{optional ? ' · optional' : ''}</Text>
+      <input type="datetime-local" required={!optional} value={value ? localIso(parseDate(value)) : ''}
+        onChange={(event) => {
+          const next = event.currentTarget.value;
+          onChangeText(next ? serializeDate(new Date(next)) : '');
+        }}
+      />
+    </label>;
+  }
   return <View style={styles.field}><Text style={styles.label}>{label}{optional ? ' · optional' : ''}</Text><Pressable accessibilityLabel={label} accessibilityRole="button" onPress={open} style={({ pressed }) => [styles.input, pressed && styles.pressed]}><Text style={[styles.value, !value && styles.placeholder]}>{displayDate(value)}</Text></Pressable>{visible ? <View style={styles.pickerWrap}><DateTimePicker display={Platform.OS === 'ios' ? 'inline' : 'default'} mode={Platform.OS === 'ios' ? 'datetime' : androidStage} onDismiss={() => setVisible(false)} onValueChange={onValueChange} value={pickerValue} /><>{Platform.OS === 'ios' ? <Pressable accessibilityRole="button" onPress={() => setVisible(false)} style={styles.done}><Text style={styles.doneText}>Done</Text></Pressable> : null}</></View> : null}{optional && value ? <Pressable accessibilityRole="button" onPress={() => { setVisible(false); onChangeText(''); }}><Text style={styles.clear}>Clear date</Text></Pressable> : null}</View>;
 }
 

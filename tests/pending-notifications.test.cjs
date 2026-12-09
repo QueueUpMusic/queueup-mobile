@@ -86,6 +86,7 @@ test('Home prompt stays hidden for users who already enabled notifications', () 
     '@/components/season-welcome': { SeasonWelcome: 'SeasonWelcome' },
     '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
     '@/lib/native-push': {},
+    '@/constants/theme': { colors: {} },
   });
   const authStack = Layout().props.children.props.children[1];
   const visible = (onboarding, status = 'approved', seasonWelcome = null) => {
@@ -97,6 +98,33 @@ test('Home prompt stays hidden for users who already enabled notifications', () 
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: true }), false);
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: false }, 'pending'), false);
   assert.equal(visible({ native_push_prompt_seen: false, native_notifications_enabled: false }, 'approved', { id: 4 }), false);
+});
+
+test('web waits for the session before mounting routes and sends pending accounts to approval', () => {
+  let status = 'booting';
+  let effect;
+  const destinations = [];
+  const Stack = Object.assign('Stack', { Screen: 'Screen', Protected: 'Protected' });
+  const { default: Layout } = load('src/app/_layout.tsx', {
+    react: { useRef: (value) => ({ current: value }), useEffect: (callback) => { effect = callback; } },
+    'react-native': { ActivityIndicator: 'ActivityIndicator', Platform: { OS: 'web' }, View: 'View', useColorScheme: () => 'dark' },
+    'expo-router': { ThemeProvider: 'ThemeProvider', Stack, usePathname: () => '/about', useRouter: () => ({ replace: (path) => destinations.push(path) }) },
+    'expo-splash-screen': {},
+    'expo-notifications': {},
+    'expo-status-bar': { StatusBar: 'StatusBar' },
+    '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => ({ status }) },
+    '@/components/onboarding-modal': { OnboardingModal: 'OnboardingModal' },
+    '@/components/season-welcome': { SeasonWelcome: 'SeasonWelcome' },
+    '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
+    '@/lib/native-push': {},
+    '@/constants/theme': { colors: {} },
+  });
+  const authStack = Layout().props.children.props.children[1].type;
+  assert.equal(authStack().props.children.props.accessibilityLabel, 'Checking your session');
+  status = 'pending';
+  authStack().props.children[3].type();
+  effect();
+  assert.deepEqual(destinations, ['/pending']);
 });
 
 test('startup hands off to the patterned splash without holding up a fast session check', () => {
@@ -189,6 +217,7 @@ function setupNavigation({ initialPath = '/', initialStatus = 'approved', initia
     '@/components/season-welcome': { SeasonWelcome: 'SeasonWelcome' },
     '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
     '@/lib/native-push': {},
+    '@/constants/theme': { colors: {} },
   });
   const authStack = Layout().props.children.props.children[1];
   refIndex = effectIndex = 0;

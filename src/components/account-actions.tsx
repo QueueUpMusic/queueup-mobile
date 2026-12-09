@@ -1,5 +1,6 @@
+import { Alert } from '@/lib/alert';
 import { useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LogOutIcon } from '@/components/queueup-icon';
 import { getCurrentServer } from '@/config/server';
 import { colors, Radii, Spacing } from '@/constants/theme';

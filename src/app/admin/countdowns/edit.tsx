@@ -1,5 +1,7 @@
+import { backOrReplace } from '@/lib/navigation';
+import { Alert } from '@/lib/alert';
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, TextInput } from "react-native";
+import { Platform, Pressable, ScrollView, Text, TextInput } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AdminDateField } from "@/components/admin-date-field";
 import { AdminFormShell } from "@/components/admin-form-shell";
@@ -10,7 +12,7 @@ function CountdownEditor() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [title, setTitle] = useState("");
-  const [target, setTarget] = useState("2026-09-02T12:00");
+  const [target, setTarget] = useState(Platform.OS === "web" ? "" : "2026-09-02T12:00");
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -32,7 +34,7 @@ function CountdownEditor() {
         id ? Number(id) : undefined,
       );
       Alert.alert("Saved", "Countdown saved.");
-      router.back();
+      backOrReplace(router, '/admin/countdowns');
     } catch (e) {
       Alert.alert(
         "Unable to save countdown",
@@ -88,7 +90,7 @@ function CountdownEditor() {
       >
         {saving ? "Saving…" : "Save countdown"}
       </Action>
-      <Action secondary onPress={() => router.back()}>
+      <Action secondary onPress={() => backOrReplace(router, '/admin/countdowns')}>
         Cancel
       </Action>
     </ScrollView>

@@ -13,6 +13,15 @@ npx expo start
 
 Set `EXPO_PUBLIC_API_URL` in the local, gitignored `.env` to select the QueueUp API server. The default is the production server.
 
+For local Expo Web against the remote development backend, set these values in `.env` and restart Expo:
+
+```dotenv
+EXPO_PUBLIC_API_URL=https://queueup-dev.kingdmvr.com
+EXPO_PUBLIC_WEB_API_PROXY=1
+```
+
+Run `npx expo start --web --localhost`. The development server forwards browser API requests to Django and lets the browser use a session on localhost. Native builds and exported web bundles use the configured API hostname directly.
+
 Useful checks:
 
 ```bash

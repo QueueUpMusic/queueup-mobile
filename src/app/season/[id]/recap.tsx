@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 import {
   ActivityIndicator,
   Animated,
   FlatList,
   Image,
   Modal,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -89,7 +91,7 @@ function Slide({
           <Text style={styles.lede}>
             of {slide.league_size} players · {slide.points} points
           </Text>
-          <View style={styles.statRow}>
+          <View style={[styles.statRow, Platform.OS === "web" && styles.webStatRow]}>
             {slide.podiums ? (
               <Stat value={slide.podiums} label="podiums" />
             ) : null}
@@ -157,7 +159,7 @@ function Slide({
               League average: {slide.league_average} ★
             </Text>
           ) : null}
-          <View style={styles.statRow}>
+          <View style={[styles.statRow, Platform.OS === "web" && styles.webStatRow]}>
             <Stat value={slide.ratings} label="counted ratings" />
             <Stat value={slide.five_stars} label="five-star picks" />
           </View>
@@ -194,7 +196,7 @@ function Slide({
       return (
         <>
           <Text style={styles.kicker}>The league season</Text>
-          <View style={styles.leagueStats}>
+          <View style={[styles.leagueStats, Platform.OS === "web" && styles.webStatRow]}>
             <Stat value={slide.song_count} label="songs submitted" />
             <Stat value={slide.rating_count} label="counted ratings" />
             <Stat value={slide.round_count} label="rounds played" />
@@ -713,6 +715,96 @@ function SummaryItem({
   ) : null;
 }
 
+function WebRecap({ recap, onClose }: { recap: SeasonRecapResponse; onClose: () => void }) {
+  const { season, slides } = recap;
+  const [index, setIndex] = useState(0);
+  const lastIndex = Math.max(0, slides.length - 1);
+  const currentIndex = Math.min(index, lastIndex);
+  const slide = slides[currentIndex];
+
+  const step = useCallback((offset: number) => {
+    setIndex((current) => Math.min(lastIndex, Math.max(0, Math.min(current, lastIndex) + offset)));
+  }, [lastIndex]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      step(event.key === "ArrowLeft" ? -1 : 1);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [step]);
+
+  if (!slide) {
+    return (
+      <View style={[styles.center, styles.webRecap]}>
+        <Text style={styles.errorTitle}>Recap unavailable</Text>
+        <Action onPress={onClose}>Back to archive</Action>
+      </View>
+    );
+  }
+
+  const atEnd = currentIndex === lastIndex;
+  const palette = ambientConfigs[slide.kind];
+  const background = {
+    "--recap-base": slideColors[slide.kind],
+    "--recap-glow-top": palette.top,
+    "--recap-glow-bottom": palette.bottom,
+  } as CSSProperties;
+  return (
+    <SafeAreaView style={[styles.screen, { backgroundColor: slideColors[slide.kind] }]}>
+      <div className="queueup-recap-atmosphere" style={background} aria-hidden="true">
+        <div className="queueup-recap-glow queueup-recap-glow-top" />
+        <div className="queueup-recap-glow queueup-recap-glow-bottom" />
+        <div className="queueup-recap-grid" />
+      </div>
+      <View style={styles.webRecap}>
+        <View style={styles.header}>
+          <Pressable accessibilityLabel="Close recap" accessibilityRole="button" onPress={onClose} style={styles.webClose}>
+            <ChevronLeft color={colors.text} size={25} />
+          </Pressable>
+          <Text accessibilityRole="header" numberOfLines={1} style={styles.headerTitle}>{season.name}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.headerCount}>{currentIndex + 1} / {slides.length}</Text>
+        </View>
+        <View style={styles.progress}>
+          {slides.map((item, i) => (
+            <View key={`${item.kind}-${i}`} style={[styles.progressDot, i === currentIndex && styles.progressActive]} />
+          ))}
+        </View>
+        <ScrollView key={currentIndex} style={styles.webScroll} contentContainerStyle={styles.webScrollContent}>
+          <div className="queueup-recap-entrance" data-slide={slide.kind}>
+            <View style={[styles.slideInner, styles.webSlide]}>
+              <Slide seasonName={season.name} slide={slide} />
+            </View>
+          </div>
+        </ScrollView>
+        <View style={styles.controls}>
+          <Pressable
+            accessibilityLabel="Previous recap slide"
+            accessibilityRole="button"
+            disabled={currentIndex === 0}
+            onPress={() => step(-1)}
+            style={[styles.control, currentIndex === 0 && styles.controlDisabled]}
+          >
+            <Text style={styles.controlText}>Back</Text>
+          </Pressable>
+          <Pressable
+            accessibilityLabel={atEnd ? "Finish recap" : "Next recap slide"}
+            accessibilityRole="button"
+            onPress={atEnd ? onClose : () => step(1)}
+            style={[styles.control, styles.nextControl]}
+          >
+            <Text style={styles.nextText}>{atEnd ? "Done" : "Next"}</Text>
+            {atEnd ? null : <ArrowRight color={colors.background} size={17} />}
+          </Pressable>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
 export default function RecapScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -820,6 +912,15 @@ export default function RecapScreen() {
       </SafeAreaView>
     );
   if (!recap) return null;
+  if (Platform.OS === "web") {
+    return (
+      <WebRecap
+        key={recap.season.id}
+        recap={recap}
+        onClose={() => router.canGoBack() ? router.back() : router.replace("/archive")}
+      />
+    );
+  }
   const slides = recap.slides;
   const go = (next: number) => {
     if (next >= 0 && next < slides.length) {
@@ -1018,6 +1119,12 @@ export default function RecapScreen() {
 const styles = StyleSheet.create({
   screen: { backgroundColor: colors.background, flex: 1, overflow: "hidden" },
   center: { flex: 1, justifyContent: "center", padding: Spacing.xl },
+  webRecap: { alignSelf: "center", flex: 1, maxWidth: 840, minHeight: 0, width: "100%" },
+  webClose: { alignItems: "center", height: 44, justifyContent: "center", width: 44 },
+  webScroll: { flex: 1, minHeight: 0 },
+  webScrollContent: { flexGrow: 1, justifyContent: "center", padding: Spacing.md },
+  webSlide: { justifyContent: "center", paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, width: "100%" },
+  webStatRow: { flexWrap: "wrap", gap: Spacing.md, maxWidth: "100%" },
   ambientLayer: {
     bottom: 0,
     left: 0,

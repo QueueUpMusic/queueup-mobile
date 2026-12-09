@@ -1,6 +1,6 @@
 import { DarkTheme, DefaultTheme, ThemeProvider, Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { Platform, useColorScheme } from 'react-native';
+import { ActivityIndicator, Platform, useColorScheme, View } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import * as Notifications from 'expo-notifications';
 import { AuthProvider, useAuth } from '@/context/auth';
@@ -9,6 +9,7 @@ import { OnboardingModal } from '@/components/onboarding-modal';
 import { SeasonWelcome } from '@/components/season-welcome';
 import { StartupSplash } from '@/components/startup-splash';
 import { enableNativePush } from '@/lib/native-push';
+import { colors } from '@/constants/theme';
 
 if (Platform.OS !== 'web') void SplashScreen.preventAutoHideAsync();
 
@@ -29,7 +30,7 @@ function AuthStack() {
   const { status, user, onboarding, seasonWelcome, acknowledgeSeasonWelcome, acknowledgeNativePushPrompt } = useAuth();
   const isStaff = Boolean(user?.is_staff || user?.is_superuser);
 
-  const showNativePushPrompt = status === 'approved' && !seasonWelcome && onboarding?.native_push_prompt_seen === false && !onboarding.native_notifications_enabled;
+  const showNativePushPrompt = Platform.OS !== 'web' && status === 'approved' && !seasonWelcome && onboarding?.native_push_prompt_seen === false && !onboarding.native_notifications_enabled;
   const handleEnableNotifications = async () => {
     const result = await enableNativePush();
     if (result.status === 'failed') return { message: result.message ?? 'We could not enable notifications right now.', keepOpen: true };
@@ -37,6 +38,9 @@ function AuthStack() {
     return {};
   };
   const handleDismissNotifications = async () => { await acknowledgeNativePushPrompt(); };
+  if (Platform.OS === 'web' && status === 'booting') {
+    return <View style={webLoadingStyle}><ActivityIndicator accessibilityLabel="Checking your session" color={colors.brand} /></View>;
+  }
   return <><NotificationNavigation /><Stack screenOptions={{ headerShown: false }}>
     <Stack.Screen name="native-entry" options={{ animation: 'none' }} />
     <Stack.Protected guard={status !== 'approved' && status !== 'pending'}>
@@ -80,8 +84,19 @@ function AuthStack() {
     </Stack.Protected>
   </Stack><OnboardingModal showPushPrompt={showNativePushPrompt} onEnable={handleEnableNotifications} onDismiss={handleDismissNotifications}>
     {seasonWelcome ? <SeasonWelcome key={`${user?.id}:${seasonWelcome.id}`} season={seasonWelcome} onEnter={acknowledgeSeasonWelcome} /> : null}
-  </OnboardingModal>
+  </OnboardingModal>{Platform.OS === 'web' && status === 'pending' ? <WebPendingNavigation /> : null}
   </>;
+}
+
+const webLoadingStyle = { alignItems: 'center', backgroundColor: colors.background, flex: 1, justifyContent: 'center' } as const;
+
+function WebPendingNavigation() {
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (pathname !== '/pending') router.replace('/pending');
+  }, [pathname, router]);
+  return null;
 }
 
 function NotificationNavigation() {

@@ -1,5 +1,7 @@
+import { backOrReplace } from '@/lib/navigation';
+import { Alert } from '@/lib/alert';
 import { useRef, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { AdminReadList, styles } from "@/components/admin-read-list";
 import { AdminDateField } from "@/components/admin-date-field";
@@ -13,6 +15,7 @@ export default function StaffNotificationsScreen() {
     <AdminReadList<StaffNotification>
       headerAction={
         <Pressable
+          accessibilityRole={Platform.OS === "web" ? "button" : undefined}
           onPress={() => router.push("/admin/notifications/new" as never)}
         >
           <Text style={styles.action}>New notification</Text>
@@ -23,6 +26,7 @@ export default function StaffNotificationsScreen() {
       label="Notifications"
       loadItems={async () => (await getStaffNotifications()).notifications}
       placeholder="Search unavailable"
+      searchEnabled={false}
       renderItem={(item) => (
         <>
           <Text style={styles.name}>{item.title}</Text>
@@ -70,7 +74,7 @@ export function NotificationEditor() {
         action === "send_now" ? "Sent" : "Scheduled",
         "Notification saved.",
       );
-      router.back();
+      backOrReplace(router, '/admin/notifications');
     } catch (e) {
       setError(e instanceof ApiError ? e : ApiError.networkError("Unable to save this notification."));
     } finally {

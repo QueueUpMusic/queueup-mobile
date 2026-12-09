@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 /**
  * Centralized server configuration for QueueUp API.
  * 
@@ -51,9 +53,14 @@ export function getCurrentServer(): string {
  * https://queueup.kingdmvr.com/api/v1
  */
 export function getApiBaseUrl(): string {
-  const server = getCurrentServer();
-  const base = new URL(API_VERSION, server);
-  return base.toString();
+  return getServerRequestUrl(API_VERSION);
+}
+
+export function getServerRequestUrl(path: string): string {
+  if (__DEV__ && Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_API_PROXY === '1') {
+    return `/_queueup${path}`;
+  }
+  return new URL(path, getCurrentServer()).toString();
 }
 
 /**

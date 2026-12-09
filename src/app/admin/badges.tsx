@@ -1,6 +1,7 @@
+import { backOrReplace } from '@/lib/navigation';
+import { Alert } from '@/lib/alert';
 import { useEffect, useState } from "react";
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -175,7 +176,7 @@ export function BadgeEditor() {
         badge?.id,
       );
       Alert.alert("Saved", "Badge saved.");
-      router.back();
+      backOrReplace(router, '/admin/badges');
     } catch (e) {
       Alert.alert(
         "Unable to save badge",
@@ -245,7 +246,7 @@ export function BadgeEditor() {
       <Pressable disabled={saving || !name} onPress={() => void save()}>
         <Text style={styles.action}>{saving ? "Saving…" : "Save badge"}</Text>
       </Pressable>
-      <Pressable onPress={() => router.back()}>
+      <Pressable onPress={() => backOrReplace(router, '/admin/badges')}>
         <Text style={styles.action}>Cancel</Text>
       </Pressable>
     </ScrollView>
