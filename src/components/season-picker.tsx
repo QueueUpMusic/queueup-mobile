@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Checkmark, ChevronDown } from '@/components/queueup-icon';
 import { colors, Radii, Spacing } from '@/constants/theme';
 import { SeasonSummary } from '@/types';
@@ -34,7 +34,7 @@ export function SeasonPicker({
   };
 
   return <>
-    <Pressable accessibilityHint="Opens the season list" accessibilityLabel="Choose season" accessibilityRole="button" onPress={() => setVisible(true)} style={({ pressed }) => [styles.selector, pressed && styles.pressed]}>
+    <Pressable accessibilityHint="Opens the season list" accessibilityLabel="Choose season" accessibilityRole="button" onPress={() => setVisible(true)} style={({ pressed }) => [styles.selector, Platform.OS === 'web' && styles.webSelector, pressed && styles.pressed]}>
       <View>
         <Text style={styles.selectorLabel}>Season</Text>
         <Text numberOfLines={1} style={styles.selectorValue}>{selected?.name ?? 'Choose a season'}</Text>
@@ -44,7 +44,7 @@ export function SeasonPicker({
     <Modal animationType="none" onRequestClose={close} presentationStyle="overFullScreen" transparent visible={visible}>
       <View style={styles.modalRoot}>
         <Pressable accessibilityLabel="Close season selector" onPress={close} style={styles.modalBackdrop} />
-        <Animated.View style={[styles.sheet, { transform: [{ translateY: sheetTranslate.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }] }]}>
+        <Animated.View style={[styles.sheet, Platform.OS === 'web' && styles.webSheet, { transform: [{ translateY: sheetTranslate.interpolate({ inputRange: [0, 1], outputRange: [0, 420] }) }] }]}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>Choose a season</Text>
             <Pressable accessibilityLabel="Close season selector" accessibilityRole="button" onPress={close} style={styles.sheetClose}>
@@ -68,6 +68,8 @@ export function SeasonPicker({
 
 const styles = StyleSheet.create({
   selector: { alignItems: 'center', backgroundColor: colors.surfaceElevated, borderColor: colors.border, borderRadius: Radii.medium, borderWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 72, paddingHorizontal: Spacing.lg },
+  webSelector: { alignSelf: 'center', maxWidth: 440, width: '100%' },
+  webSheet: { alignSelf: 'center', maxWidth: 540, width: '100%' },
   selectorLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '700', marginBottom: 3, textTransform: 'uppercase' },
   selectorValue: { color: colors.text, fontSize: 17, fontWeight: '800', maxWidth: 280 },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },

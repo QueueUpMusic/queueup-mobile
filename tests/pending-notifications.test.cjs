@@ -79,7 +79,7 @@ test('Home prompt stays hidden for users who already enabled notifications', () 
     'react-native': { Platform: { OS: 'ios' }, useColorScheme: () => 'dark' },
     'expo-router': { ThemeProvider: 'ThemeProvider', Stack },
     'expo-splash-screen': { preventAutoHideAsync: () => {} },
-    'expo-notifications': {},
+    '@/lib/notification-responses': {},
     'expo-status-bar': { StatusBar: 'StatusBar' },
     '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => auth },
     '@/components/onboarding-modal': { OnboardingModal: 'OnboardingModal' },
@@ -87,6 +87,7 @@ test('Home prompt stays hidden for users who already enabled notifications', () 
     '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
     '@/lib/native-push': {},
     '@/constants/theme': { colors: {} },
+    '@/lib/web-page-title': {},
   });
   const authStack = Layout().props.children.props.children[1];
   const visible = (onboarding, status = 'approved', seasonWelcome = null) => {
@@ -110,7 +111,7 @@ test('web waits for the session before mounting routes and sends pending account
     'react-native': { ActivityIndicator: 'ActivityIndicator', Platform: { OS: 'web' }, View: 'View', useColorScheme: () => 'dark' },
     'expo-router': { ThemeProvider: 'ThemeProvider', Stack, usePathname: () => '/about', useRouter: () => ({ replace: (path) => destinations.push(path) }) },
     'expo-splash-screen': {},
-    'expo-notifications': {},
+    '@/lib/notification-responses': {},
     'expo-status-bar': { StatusBar: 'StatusBar' },
     '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => ({ status }) },
     '@/components/onboarding-modal': { OnboardingModal: 'OnboardingModal' },
@@ -118,6 +119,7 @@ test('web waits for the session before mounting routes and sends pending account
     '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
     '@/lib/native-push': {},
     '@/constants/theme': { colors: {} },
+    '@/lib/web-page-title': {},
   });
   const authStack = Layout().props.children.props.children[1].type;
   assert.equal(authStack().props.children.props.accessibilityLabel, 'Checking your session');
@@ -207,7 +209,7 @@ function setupNavigation({ initialPath = '/', initialStatus = 'approved', initia
     'react-native': { Platform: { OS: 'ios' }, useColorScheme: () => 'dark' },
     'expo-router': { ThemeProvider: 'ThemeProvider', Stack, useRouter: () => router, usePathname: pathname },
     'expo-splash-screen': { preventAutoHideAsync: () => {} },
-    'expo-notifications': {
+    '@/lib/notification-responses': {
       addNotificationResponseReceivedListener: (listener) => { onResponse = listener; return { remove() {} }; },
       getLastNotificationResponse: () => initialRoute ? response('initial', initialRoute) : null,
     },
@@ -218,6 +220,7 @@ function setupNavigation({ initialPath = '/', initialStatus = 'approved', initia
     '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
     '@/lib/native-push': {},
     '@/constants/theme': { colors: {} },
+    '@/lib/web-page-title': {},
   });
   const authStack = Layout().props.children.props.children[1];
   refIndex = effectIndex = 0;

@@ -1,4 +1,4 @@
-import { backOrReplace } from '@/lib/navigation';
+import { backOrHome } from '@/lib/navigation';
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -386,7 +386,7 @@ export default function VoteScreen() {
   if (loading && !detail)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header onBack={() => backOrReplace(router, '/')} />
+        <Header onBack={() => backOrHome(router)} />
         <View style={styles.center}>
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -395,7 +395,7 @@ export default function VoteScreen() {
   if (error && !detail)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header onBack={() => backOrReplace(router, '/')} />
+        <Header onBack={() => backOrHome(router)} />
         <LockedState
           title="Voting unavailable"
           body={
@@ -411,7 +411,7 @@ export default function VoteScreen() {
   if (!isVoting)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header onBack={() => backOrReplace(router, '/')} />
+        <Header onBack={() => backOrHome(router)} />
         <LockedState
           title={
             detail.round.state === "locked"
@@ -429,7 +429,7 @@ export default function VoteScreen() {
   if (!tracks.length || detail.ballot.no_votable_songs)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header onBack={() => backOrReplace(router, '/')} />
+        <Header onBack={() => backOrHome(router)} />
         <LockedState
           title="Nothing to rate"
           body="There are no eligible songs on your ballot."
@@ -447,7 +447,7 @@ export default function VoteScreen() {
 
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-      <Header onBack={() => backOrReplace(router, '/')} />
+      <Header onBack={() => backOrHome(router)} />
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}

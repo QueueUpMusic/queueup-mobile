@@ -1,4 +1,4 @@
-import { backOrReplace } from '@/lib/navigation';
+import { backOrHome, backOrReplace } from '@/lib/navigation';
 import { Alert } from '@/lib/alert';
 import { useEffect, useState } from "react";
 import {
@@ -246,7 +246,7 @@ export function BadgeEditor() {
       <Pressable disabled={saving || !name} onPress={() => void save()}>
         <Text style={styles.action}>{saving ? "Saving…" : "Save badge"}</Text>
       </Pressable>
-      <Pressable onPress={() => backOrReplace(router, '/admin/badges')}>
+      <Pressable onPress={() => backOrHome(router)}>
         <Text style={styles.action}>Cancel</Text>
       </Pressable>
     </ScrollView>

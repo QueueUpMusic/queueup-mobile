@@ -1,12 +1,12 @@
 import { PropsWithChildren } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, Radii, Spacing } from '@/constants/theme';
 
 const logo = require('../../assets/images/queueup-logo.png');
 
 export function AuthFrame({ children }: PropsWithChildren) {
-  return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}><View style={styles.content}>{children}</View></SafeAreaView>;
+  return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}><View style={[styles.content, Platform.OS === 'web' && styles.webFrame]}>{children}</View></SafeAreaView>;
 }
 
 export function Brand({ compact = false }: { compact?: boolean }) { return <View style={[styles.brandRow, compact && styles.compactBrandRow]}><Image accessibilityLabel="QueueUp logo" source={logo} style={styles.logo} /><Text style={styles.brand}>QueueUp</Text></View>; }
@@ -16,7 +16,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
 }
 
 export function Action({ children, onPress, secondary = false, disabled = false }: PropsWithChildren<{ onPress: () => void; secondary?: boolean; disabled?: boolean }>) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, secondary && styles.secondary, disabled && styles.disabled, pressed && styles.pressed]}><Text style={[styles.buttonText, secondary && styles.secondaryText]}>{children}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, Platform.OS === 'web' && styles.webButton, secondary && styles.secondary, disabled && styles.disabled, pressed && styles.pressed]}><Text style={[styles.buttonText, secondary && styles.secondaryText]}>{children}</Text></Pressable>;
 }
 
 export function ErrorMessage({ message, fieldErrors }: { message?: string | null; fieldErrors?: Record<string, string[]> }) { const fields = fieldErrors ? Object.values(fieldErrors).flat() : []; return message || fields.length ? <Text accessibilityRole="alert" style={styles.error}>{[message, ...fields].filter(Boolean).join(' ')}</Text> : null; }
@@ -24,6 +24,7 @@ export function ErrorMessage({ message, fieldErrors }: { message?: string | null
 export const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: Spacing.xl, paddingVertical: Spacing.xxl, justifyContent: 'center' },
+  webFrame: { maxWidth: 408 },
   brandRow: { alignItems: 'center', flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.xxl },
   compactBrandRow: { marginBottom: 0 },
   logo: { width: 48, height: 48, borderRadius: Radii.small },
@@ -34,6 +35,7 @@ export const styles = StyleSheet.create({
   label: { color: colors.text, fontSize: 14, fontWeight: '700', marginBottom: Spacing.sm },
   input: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: Radii.small, color: colors.text, fontSize: 16, minHeight: 52, paddingHorizontal: Spacing.md },
   button: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: Radii.small, minHeight: 52, justifyContent: 'center', paddingHorizontal: Spacing.lg, marginTop: Spacing.sm },
+  webButton: { alignSelf: 'center', flexShrink: 1, maxWidth: 360, width: '100%' },
   secondary: { backgroundColor: colors.surfaceElevated, borderColor: colors.border, borderWidth: 1 },
   buttonText: { color: colors.background, fontSize: 16, fontWeight: '800' },
   secondaryText: { color: colors.text },

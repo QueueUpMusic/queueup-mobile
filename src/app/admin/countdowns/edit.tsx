@@ -1,4 +1,4 @@
-import { backOrReplace } from '@/lib/navigation';
+import { backOrHome, backOrReplace } from '@/lib/navigation';
 import { Alert } from '@/lib/alert';
 import { useEffect, useState } from "react";
 import { Platform, Pressable, ScrollView, Text, TextInput } from "react-native";
@@ -90,7 +90,7 @@ function CountdownEditor() {
       >
         {saving ? "Saving…" : "Save countdown"}
       </Action>
-      <Action secondary onPress={() => backOrReplace(router, '/admin/countdowns')}>
+      <Action secondary onPress={() => backOrHome(router)}>
         Cancel
       </Action>
     </ScrollView>

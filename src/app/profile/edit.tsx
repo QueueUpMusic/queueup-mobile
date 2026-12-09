@@ -1,4 +1,4 @@
-import { backOrReplace } from '@/lib/navigation';
+import { backOrHome, backOrReplace } from '@/lib/navigation';
 import { Alert } from '@/lib/alert';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -111,10 +111,10 @@ export default function EditProfileScreen() {
   };
 
   const currentPicture = photo?.uri ?? (photoRemoved ? null : resolveServerUrl(profile?.player.picture_url ?? null));
-  if (loading && !profile) return <SafeAreaView edges={['top', 'bottom']} style={styles.screen}><Header onBack={() => backOrReplace(router, '/profile')} /><View style={styles.center}><ActivityIndicator color={colors.brand} /></View></SafeAreaView>;
+  if (loading && !profile) return <SafeAreaView edges={['top', 'bottom']} style={styles.screen}><Header onBack={() => backOrHome(router)} /><View style={styles.center}><ActivityIndicator color={colors.brand} /></View></SafeAreaView>;
 
   return <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-    <Header onBack={() => backOrReplace(router, '/profile')} />
+    <Header onBack={() => backOrHome(router)} />
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>Edit profile</Text>

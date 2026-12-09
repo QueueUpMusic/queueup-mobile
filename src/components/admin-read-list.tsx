@@ -16,7 +16,7 @@ import { Action, ErrorMessage } from "@/components/auth-ui";
 import { ChevronLeft, SearchIcon } from "@/components/queueup-icon";
 import { colors, Radii, Spacing } from "@/constants/theme";
 import { ApiError } from "@/types";
-import { backOrReplace } from "@/lib/navigation";
+import { backOrHome } from "@/lib/navigation";
 export function AdminReadList<T>({
   title,
   description,
@@ -122,7 +122,7 @@ export function AdminReadList<T>({
               {headerAction}
             </View>
             <Text style={styles.subtitle}>{description}</Text>
-            {Platform.OS !== "web" || searchEnabled ? <View style={styles.search}>
+            {Platform.OS !== "web" || searchEnabled ? <View style={[styles.search, Platform.OS === "web" && styles.webSearch]}>
               <SearchIcon color={colors.textMuted} size={19} />
               <TextInput
                 accessibilityLabel={`Search ${label.toLowerCase()}`}
@@ -162,7 +162,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
           accessibilityLabel="Go back"
           accessibilityRole="button"
           hitSlop={8}
-          onPress={() => backOrReplace(router, "/admin")}
+          onPress={() => backOrHome(router)}
           style={styles.backButton}
         >
           <ChevronLeft color={colors.text} />
@@ -217,6 +217,7 @@ export const styles = StyleSheet.create({
   },
   title: { color: colors.text, fontSize: 30, fontWeight: "900" },
   subtitle: { color: colors.textMuted, fontSize: 15, lineHeight: 22 },
+  webSearch: { alignSelf: "center", maxWidth: 480, width: "100%" },
   search: {
     alignItems: "center",
     backgroundColor: colors.surface,

@@ -2,7 +2,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider, Stack, usePathname, useRouter }
 import * as SplashScreen from 'expo-splash-screen';
 import { ActivityIndicator, Platform, useColorScheme, View } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from '@/lib/notification-responses';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { StatusBar } from 'expo-status-bar';
 import { OnboardingModal } from '@/components/onboarding-modal';
@@ -10,6 +10,7 @@ import { SeasonWelcome } from '@/components/season-welcome';
 import { StartupSplash } from '@/components/startup-splash';
 import { enableNativePush } from '@/lib/native-push';
 import { colors } from '@/constants/theme';
+import { getWebPageTitle } from '@/lib/web-page-title';
 
 if (Platform.OS !== 'web') void SplashScreen.preventAutoHideAsync();
 
@@ -21,9 +22,35 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <AuthStack />
         {Platform.OS !== 'web' && <StartupSplash />}
+        {Platform.OS === 'web' && <WebPageTitle />}
       </AuthProvider>
     </ThemeProvider>
   );
+}
+
+function WebPageTitle() {
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!window.navigation) document.title = getWebPageTitle(pathname);
+  }, [pathname]);
+  useEffect(() => {
+    let frame = 0;
+    const updateTitle = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        document.title = getWebPageTitle(window.location.pathname);
+      });
+    };
+    const historyTarget = window.navigation ?? window;
+    const historyEvent = window.navigation ? 'currententrychange' : 'popstate';
+    historyTarget.addEventListener(historyEvent, updateTitle);
+    updateTitle();
+    return () => {
+      historyTarget.removeEventListener(historyEvent, updateTitle);
+      window.cancelAnimationFrame(frame);
+    };
+  }, []);
+  return null;
 }
 
 function AuthStack() {

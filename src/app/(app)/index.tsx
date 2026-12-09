@@ -100,11 +100,11 @@ function RoundCard({ round, submission, isResults = false, ballotComplete = fals
 
     {submission && !isResults ? <SubmissionStatus submission={submission} /> : null}
 
-    {primary ? <Pressable accessibilityLabel={primary} accessibilityRole="button" onPress={(event) => { event.stopPropagation(); router.push((round.state === 'submitting' ? `/round/${round.id}/submit` : round.state === 'voting' ? `/round/${round.id}/vote` : `/round/${round.id}`) as never); }} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressedCard]}><Text style={styles.primaryButtonText}>{primary}</Text><ArrowRight color={colors.background} size={19} /></Pressable> : null}
+    {primary ? <Pressable accessibilityLabel={primary} accessibilityRole="button" onPress={(event) => { event.stopPropagation(); router.push((round.state === 'submitting' ? `/round/${round.id}/submit` : round.state === 'voting' ? `/round/${round.id}/vote` : `/round/${round.id}`) as never); }} style={({ pressed }) => [styles.primaryButton, web && styles.webRoundButton, pressed && styles.pressedCard]}><Text style={styles.primaryButtonText}>{primary}</Text><ArrowRight color={colors.background} size={19} /></Pressable> : null}
 
     {web ? (
       showWebDetails
-        ? <Pressable accessibilityRole="button" onPress={openRound} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Round details</Text></Pressable>
+        ? <Pressable accessibilityRole="button" onPress={openRound} style={[styles.secondaryButton, styles.webRoundButton]}><Text style={styles.secondaryButtonText}>Round details</Text></Pressable>
         : null
     ) : <View style={styles.secondaryRow}>
       <View style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Round details</Text></View>
@@ -238,6 +238,7 @@ const styles = StyleSheet.create({
   check: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 18, color: colors.background, fontSize: 18, fontWeight: '900', height: 34, justifyContent: 'center', overflow: 'hidden', textAlign: 'center', width: 34 },
   primaryButton: { alignItems: 'center', alignSelf: 'stretch', backgroundColor: colors.brand, borderRadius: 14, flexDirection: 'row', gap: Spacing.sm, justifyContent: 'center', minHeight: 46, paddingHorizontal: Spacing.lg },
   primaryButtonText: { color: colors.background, fontSize: 15, fontWeight: '900' },
+  webRoundButton: { alignSelf: 'center', flex: 0, maxWidth: 320, width: '100%' },
   secondaryRow: { flexDirection: 'row', gap: Spacing.sm },
   secondaryButton: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.border, borderRadius: Radii.small, borderWidth: 1, flex: 1, justifyContent: 'center', minHeight: 44, paddingHorizontal: Spacing.sm },
   secondaryButtonText: { color: colors.text, fontSize: 14, fontWeight: '800' },

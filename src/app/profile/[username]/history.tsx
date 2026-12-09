@@ -1,5 +1,6 @@
+import { backOrHome } from '@/lib/navigation';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Action, ErrorMessage } from '@/components/auth-ui';
 import { CachedImage } from '@/components/cached-image';
@@ -69,7 +70,7 @@ export default function SubmissionHistoryScreen() {
     });
   }, [profile, query]);
 
-  const header = <PlayerHeader leftAction={<Pressable accessibilityLabel="Go back to profile" accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace({ pathname: '/profile/[username]', params: { username } })} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><ChevronLeft color={colors.brand} /></Pressable>} showAvatar={false} />;
+  const header = <PlayerHeader leftAction={<Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={() => backOrHome(router)} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><ChevronLeft color={colors.brand} /></Pressable>} showAvatar={false} />;
 
   if (loading && !profile) return <View style={styles.screen}>{header}<View style={styles.center}><ActivityIndicator color={colors.brand} /></View></View>;
   if (error && !profile) return <View style={styles.screen}>{header}<View style={styles.center}><Text style={styles.emptyTitle}>History is taking a moment</Text><ErrorMessage message="We couldn’t load submission history right now." /><Action onPress={() => void load()}>Try again</Action></View></View>;
@@ -79,7 +80,7 @@ export default function SubmissionHistoryScreen() {
     <View style={styles.intro}>
       <Text accessibilityRole="header" style={styles.title}>Submission history</Text>
       <Text style={styles.subtitle}>{profile?.player.display_name ?? username} · Revealed songs</Text>
-      <View style={styles.search}>
+      <View style={[styles.search, Platform.OS === 'web' && styles.webSearch]}>
         <SearchIcon color={colors.textMuted} size={20} />
         <TextInput accessibilityLabel="Search submission history" autoCapitalize="none" autoCorrect={false} onChangeText={setQuery} placeholder="Search songs, artists, or albums" placeholderTextColor={colors.textMuted} returnKeyType="search" selectionColor={colors.brand} style={styles.input} value={query} />
         {query ? <Pressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => setQuery('')} style={styles.clear}><Text style={styles.clearText}>Clear</Text></Pressable> : null}
@@ -110,6 +111,7 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.textMuted, fontSize: 15 },
   search: { alignItems: 'center', backgroundColor: colors.surfaceElevated, borderColor: colors.border, borderRadius: Radii.small, borderWidth: 1, flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm, paddingHorizontal: Spacing.md },
   input: { color: colors.text, flex: 1, fontSize: 15, minHeight: 52, minWidth: 0, paddingVertical: Spacing.sm },
+  webSearch: { alignSelf: 'center', maxWidth: 480, width: '100%' },
   clear: { justifyContent: 'center', minHeight: 44 },
   clearText: { color: colors.brandLight, fontSize: 13, fontWeight: '700' },
   resultCount: { color: colors.textMuted, fontSize: 13 },

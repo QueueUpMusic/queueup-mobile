@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { backOrHome } from '@/lib/navigation';
+import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
 import {
   ActivityIndicator,
@@ -715,12 +716,52 @@ function SummaryItem({
   ) : null;
 }
 
+async function captureWebShareCard(card: HTMLElement) {
+  // React Native Web inserts rules through CSSOM. The capture library's clone
+  // can lose those rules, so inline the computed styles on the off-screen card.
+  const elements = [card, ...card.querySelectorAll<HTMLElement>("div, img, span")];
+  const styles = elements.map((element) => {
+    const computed = getComputedStyle(element);
+    const inline = Array.from(computed, (name) => `${name}:${computed.getPropertyValue(name)};`).join("");
+    return { element, inline, original: element.style.cssText };
+  });
+  try {
+    for (const { element, inline } of styles) element.style.cssText = inline;
+    return await captureRef(card, { format: "png", result: "data-uri" });
+  } finally {
+    for (const { element, original } of styles) element.style.cssText = original;
+  }
+}
+
 function WebRecap({ recap, onClose }: { recap: SeasonRecapResponse; onClose: () => void }) {
   const { season, slides } = recap;
   const [index, setIndex] = useState(0);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const shareCardRef = useRef<ViewInstance>(null);
   const lastIndex = Math.max(0, slides.length - 1);
   const currentIndex = Math.min(index, lastIndex);
   const slide = slides[currentIndex];
+
+  const downloadRecap = async () => {
+    const card = shareCardRef.current;
+    if (downloading || !(card instanceof HTMLElement)) return;
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      const png = await captureWebShareCard(card);
+      const link = document.createElement("a");
+      link.href = png;
+      link.download = `queueup-season-${season.id}-recap.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch {
+      setDownloadError("We couldn’t download your recap image. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const step = useCallback((offset: number) => {
     setIndex((current) => Math.min(lastIndex, Math.max(0, Math.min(current, lastIndex) + offset)));
@@ -741,7 +782,7 @@ function WebRecap({ recap, onClose }: { recap: SeasonRecapResponse; onClose: () 
     return (
       <View style={[styles.center, styles.webRecap]}>
         <Text style={styles.errorTitle}>Recap unavailable</Text>
-        <Action onPress={onClose}>Back to archive</Action>
+        <Action onPress={onClose}>Back</Action>
       </View>
     );
   }
@@ -753,13 +794,19 @@ function WebRecap({ recap, onClose }: { recap: SeasonRecapResponse; onClose: () 
     "--recap-glow-top": palette.top,
     "--recap-glow-bottom": palette.bottom,
   } as CSSProperties;
+  // Build the CSS animation layers as DOM elements without Metro's React Native JSX props.
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: slideColors[slide.kind] }]}>
-      <div className="queueup-recap-atmosphere" style={background} aria-hidden="true">
-        <div className="queueup-recap-glow queueup-recap-glow-top" />
-        <div className="queueup-recap-glow queueup-recap-glow-bottom" />
-        <div className="queueup-recap-grid" />
-      </div>
+      {createElement("div", { className: "queueup-recap-atmosphere", style: background, "aria-hidden": true },
+        createElement("div", { className: "queueup-recap-glow queueup-recap-glow-top" }),
+        createElement("div", { className: "queueup-recap-glow queueup-recap-glow-bottom" }),
+        createElement("div", { className: "queueup-recap-grid" }),
+      )}
+      {slide.kind === "summary" ? (
+        <View aria-hidden pointerEvents="none" style={styles.shareCardHost}>
+          <ShareCard cardRef={shareCardRef} recap={recap} />
+        </View>
+      ) : null}
       <View style={styles.webRecap}>
         <View style={styles.header}>
           <Pressable accessibilityLabel="Close recap" accessibilityRole="button" onPress={onClose} style={styles.webClose}>
@@ -774,11 +821,21 @@ function WebRecap({ recap, onClose }: { recap: SeasonRecapResponse; onClose: () 
           ))}
         </View>
         <ScrollView key={currentIndex} style={styles.webScroll} contentContainerStyle={styles.webScrollContent}>
-          <div className="queueup-recap-entrance" data-slide={slide.kind}>
+          {createElement("div", { className: "queueup-recap-entrance", "data-slide": slide.kind },
             <View style={[styles.slideInner, styles.webSlide]}>
               <Slide seasonName={season.name} slide={slide} />
+              {slide.kind === "summary" ? (
+                <>
+                  <Pressable accessibilityRole="button" disabled={downloading} onPress={() => void downloadRecap()}
+                    style={({ pressed }) => [styles.shareButton, styles.webShareButton, (pressed || downloading) && styles.controlPressed]}>
+                    <ShareIcon color="#24113b" size={18} />
+                    <Text style={styles.shareButtonText}>{downloading ? "Preparing image…" : "Download recap image"}</Text>
+                  </Pressable>
+                  {downloadError ? <ErrorMessage message={downloadError} /> : null}
+                </>
+              ) : null}
             </View>
-          </div>
+          )}
         </ScrollView>
         <View style={styles.controls}>
           <Pressable
@@ -905,8 +962,8 @@ export default function RecapScreen() {
           >
             Try again
           </Action>
-          <Action secondary onPress={() => router.back()}>
-            Back to archive
+          <Action secondary onPress={() => backOrHome(router)}>
+            Back
           </Action>
         </View>
       </SafeAreaView>
@@ -917,7 +974,7 @@ export default function RecapScreen() {
       <WebRecap
         key={recap.season.id}
         recap={recap}
-        onClose={() => router.canGoBack() ? router.back() : router.replace("/archive")}
+        onClose={() => backOrHome(router)}
       />
     );
   }
@@ -960,10 +1017,10 @@ export default function RecapScreen() {
       </View>
       <View style={styles.header}>
         <Pressable
-          accessibilityLabel="Back to archive"
+          accessibilityLabel="Back"
           accessibilityRole="button"
           hitSlop={10}
-          onPress={() => router.back()}
+          onPress={() => backOrHome(router)}
         >
           <ChevronLeft color={colors.text} size={25} />
         </Pressable>
@@ -1044,7 +1101,7 @@ export default function RecapScreen() {
           }
           accessibilityRole="button"
           onPress={() =>
-            index === slides.length - 1 ? router.back() : go(index + 1)
+            index === slides.length - 1 ? backOrHome(router) : go(index + 1)
           }
           style={[styles.control, styles.nextControl]}
         >
@@ -1125,6 +1182,7 @@ const styles = StyleSheet.create({
   webScrollContent: { flexGrow: 1, justifyContent: "center", padding: Spacing.md },
   webSlide: { justifyContent: "center", paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, width: "100%" },
   webStatRow: { flexWrap: "wrap", gap: Spacing.md, maxWidth: "100%" },
+  webShareButton: { maxWidth: 320 },
   ambientLayer: {
     bottom: 0,
     left: 0,

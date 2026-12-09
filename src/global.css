@@ -16,6 +16,13 @@
   background: linear-gradient(145deg, var(--recap-base), #100c25);
 }
 
+.queueup-recap-banner-background {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #ffdc62, #ff9273 43%, #d582c5 72%, #a783ff);
+  pointer-events: none;
+}
+
 .queueup-recap-glow {
   position: absolute;
   width: 85vmax;

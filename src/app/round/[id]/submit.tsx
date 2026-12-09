@@ -1,4 +1,4 @@
-import { backOrReplace } from '@/lib/navigation';
+import { backOrHome } from '@/lib/navigation';
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -330,7 +330,7 @@ export default function SubmitSongScreen() {
   if (loading)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header label="Home" onBack={() => backOrReplace(router, '/')} />
+        <Header label="Home" onBack={() => backOrHome(router)} />
         <View style={styles.center}>
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -339,7 +339,7 @@ export default function SubmitSongScreen() {
   if (error && !round)
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-        <Header label="Home" onBack={() => backOrReplace(router, '/')} />
+        <Header label="Home" onBack={() => backOrHome(router)} />
         <View style={styles.center}>
           <Text style={styles.title}>Submission unavailable</Text>
           <ErrorMessage
@@ -365,7 +365,7 @@ export default function SubmitSongScreen() {
     canSubmit && !rulesAccepted && screen === "search" && !existingSubmission;
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
-      <Header label="Home" onBack={() => backOrReplace(router, '/')} />
+      <Header label="Home" onBack={() => backOrHome(router)} />
       {screen === "success" && submitted ? (
         <View style={styles.successState}>
           <Text style={styles.successKicker}>SUBMISSION CONFIRMED</Text>
@@ -477,7 +477,7 @@ export default function SubmitSongScreen() {
                       Search by song title, artist, album, lyrics, or paste a
                       Spotify track link.
                     </Text>
-                    <View style={styles.searchBox}>
+                    <View style={[styles.searchBox, Platform.OS === "web" && styles.webSearchBox]}>
                       <SearchIcon color={colors.textMuted} size={20} />
                       <TextInput
                         accessibilityLabel="Search Spotify"
@@ -784,6 +784,7 @@ const styles = StyleSheet.create({
   ruleText: { color: colors.text, flex: 1, fontSize: 14, lineHeight: 20 },
   searchSection: { gap: Spacing.sm },
   sectionTitle: { color: colors.text, fontSize: 22, fontWeight: "800" },
+  webSearchBox: { alignSelf: "center", maxWidth: 520, width: "100%" },
   searchBox: {
     alignItems: "center",
     backgroundColor: colors.surface,
