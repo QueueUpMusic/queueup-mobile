@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Action, ErrorMessage } from '@/components/auth-ui';
 import { PlayerHeader } from '@/components/player-header';
@@ -64,32 +64,32 @@ export default function RankingsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [bestBadges, setBestBadges] = useState<Record<number, ProfilePrestigeBadge>>({});
-  const requestInFlight = useRef(false);
+  const latestRequest = useRef(0);
+  const standingsPending = useRef(false);
   const selectedSeasonId = useRef<number | undefined>(undefined);
 
-  const load = useCallback(async (seasonId?: number, pull = false, background = false) => {
-    if (requestInFlight.current) return;
-    requestInFlight.current = true;
-    if (pull) setRefreshing(true); else if (!background) setLoading(true);
+  const load = useCallback(async (seasonId?: number, mode: 'focus' | 'refresh' | 'background' | 'selection' = 'focus') => {
+    if (standingsPending.current && mode !== 'selection') return;
+    const request = ++latestRequest.current;
+    standingsPending.current = true;
+    if (mode === 'refresh' || mode === 'selection') setRefreshing(true);
+    if (mode === 'focus') setLoading(true);
     setError(null);
+    let standings: LeaderboardResponse;
     try {
       const [next, archive] = await Promise.all([
         getLeaderboard(seasonId),
         getArchive().catch(() => null),
       ]);
+      if (request !== latestRequest.current) return;
       if (archive) setArchiveSeasons(archive.seasons);
-      selectedSeasonId.current = next.season?.id ?? defaultSeasonId(next.seasons) ?? undefined;
+      const nextSeasonId = next.season?.id ?? defaultSeasonId(next.seasons) ?? undefined;
+      if (nextSeasonId !== selectedSeasonId.current) setBestBadges({});
+      selectedSeasonId.current = nextSeasonId;
       setData(next);
-      const badgeEntries = await Promise.all(next.leaderboard.map(async (entry) => {
-        try {
-          const profile = await getProfile(entry.player.username, next.season?.id);
-          return profile.prestige_badges[0] ? [entry.player.id, profile.prestige_badges[0]] as const : null;
-        } catch {
-          return null;
-        }
-      }));
-      setBestBadges(Object.fromEntries(badgeEntries.filter((entry): entry is readonly [number, ProfilePrestigeBadge] => entry !== null)));
+      standings = next;
     } catch (cause) {
+      if (request !== latestRequest.current) return;
       const apiError = cause instanceof ApiError ? cause : ApiError.networkError('Unable to load season standings.');
       if (apiError.statusCode === 401) {
         setData(null);
@@ -98,18 +98,32 @@ export default function RankingsScreen() {
       } else {
         setError(apiError);
       }
+      return;
     } finally {
-      requestInFlight.current = false;
-      if (!background) setLoading(false);
-      setRefreshing(false);
+      if (request === latestRequest.current) {
+        standingsPending.current = false;
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
+    const badgeEntries = await Promise.all(standings.leaderboard.map(async (entry) => {
+      try {
+        const profile = await getProfile(entry.player.username, standings.season?.id);
+        return profile.prestige_badges[0] ? [entry.player.id, profile.prestige_badges[0]] as const : null;
+      } catch {
+        return null;
+      }
+    }));
+    if (request === latestRequest.current) {
+      setBestBadges(Object.fromEntries(badgeEntries.filter((entry): entry is readonly [number, ProfilePrestigeBadge] => entry !== null)));
     }
   }, [refreshSession]);
 
   useFocusEffect(useCallback(() => { void load(selectedSeasonId.current); }, [load]));
-  useLiveRefresh(() => load(selectedSeasonId.current, false, true), null);
+  useLiveRefresh(() => load(selectedSeasonId.current, 'background'), null);
 
   const selectSeason = useCallback((seasonId: number) => {
-    void load(seasonId, true);
+    void load(seasonId, 'selection');
   }, [load]);
 
   if (loading && !data) return <View style={styles.screen}><PlayerHeader /><View style={styles.centerState}><ActivityIndicator color={colors.brand} /></View></View>;
@@ -123,7 +137,7 @@ export default function RankingsScreen() {
 
   return <View style={styles.screen}>
     <PlayerHeader />
-    <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl colors={[colors.brand]} onRefresh={() => void load(selectedId ?? undefined, true)} refreshing={refreshing} tintColor={colors.brand} />}>
+    <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl colors={[colors.brand]} onRefresh={() => void load(selectedId ?? undefined, 'refresh')} refreshing={refreshing} tintColor={colors.brand} />}>
       <View style={styles.intro}>
         <Text style={styles.kicker}>Season standings</Text>
         <Text style={styles.title}>Ranks</Text>
@@ -131,6 +145,7 @@ export default function RankingsScreen() {
       </View>
       {error ? <View style={styles.inlineError}><Text style={styles.inlineErrorText}>Standings may be out of date. Pull to try again.</Text></View> : null}
       {seasons.length && selectedId !== null ? <SeasonPicker onSelect={selectSeason} seasons={seasons} selectedId={selectedId} /> : null}
+      {Platform.OS === 'web' && refreshing ? <Text accessibilityLiveRegion="polite" style={styles.loadingStatus}>Loading season standings…</Text> : null}
       {selectedSeason ? <View style={styles.seasonSummary}><Text style={styles.seasonName}>{selectedSeason.name}</Text><Text style={styles.seasonDates}>{formatSeasonDate(selectedSeason.starts_at)} – {formatSeasonDate(selectedSeason.ends_at)}</Text></View> : null}
       {recapSeason ? <RecapBanner season={recapSeason} /> : null}
       {entries.length ? <View style={styles.leaderboard}>{entries.map((entry) => <LeaderboardRow badge={bestBadges[entry.player.id]} currentUserId={user?.id ?? null} entry={entry} key={`${entry.player.id}-${entry.place}`} />)}</View> : <EmptyLeaderboard season={selectedSeason} />}
@@ -146,6 +161,7 @@ const styles = StyleSheet.create({
   kicker: { color: colors.brandLight, fontSize: 12, fontWeight: '800', letterSpacing: 1.4, textTransform: 'uppercase' },
   title: { color: colors.text, fontSize: 36, fontWeight: '900', letterSpacing: -1.1, lineHeight: 42 },
   subtitle: { color: colors.textMuted, fontSize: 16, lineHeight: 24 },
+  loadingStatus: { color: colors.textMuted, fontSize: 14, textAlign: 'center' },
   seasonSummary: { alignItems: 'center', backgroundColor: colors.surface, borderBottomColor: colors.borderSoft, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-between', padding: Spacing.lg },
   seasonName: { color: colors.text, flex: 1, fontSize: 16, fontWeight: '800' },
   seasonDates: { color: colors.textMuted, flexShrink: 1, fontSize: 12, textAlign: 'right' },
