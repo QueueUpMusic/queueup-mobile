@@ -74,9 +74,14 @@ function AuthStack() {
     <Stack.Protected guard={status !== 'approved' && status !== 'pending'}>
       <Stack.Screen name="index" options={{ animation: 'none' }} />
     </Stack.Protected>
+    <Stack.Screen name="password-reset" />
+    <Stack.Screen name="reset-password" />
+    <Stack.Screen name="account-deleted" />
+    <Stack.Protected guard={status === 'approved' || status === 'pending'}>
+      <Stack.Screen name="delete-account" />
+    </Stack.Protected>
     <Stack.Protected guard={status === 'logged_out'}>
       <Stack.Screen name="login" />
-      <Stack.Screen name="password-reset" />
       <Stack.Screen name="signup" />
     </Stack.Protected>
     <Stack.Protected guard={status === 'pending'}>
@@ -122,7 +127,7 @@ function WebPendingNavigation() {
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
-    if (pathname !== '/pending') router.replace('/pending');
+    if (!['/pending', '/delete-account', '/reset-password', '/password-reset'].includes(pathname)) router.replace('/pending');
   }, [pathname, router]);
   return null;
 }

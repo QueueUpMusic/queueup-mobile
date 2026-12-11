@@ -1,6 +1,9 @@
 const pageTitles: Readonly<Record<string, string>> = {
   '/': 'Home',
   '/about': 'About',
+  '/account-deleted': 'Account Deleted',
+  '/delete-account': 'Delete Account',
+  '/reset-password': 'Choose a New Password',
   '/admin': 'Admin',
   '/admin/badges': 'Badges',
   '/admin/badges/edit': 'Badge Editor',

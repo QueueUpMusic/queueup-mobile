@@ -1,6 +1,6 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { acknowledgeNativePushPrompt, acknowledgeSeasonWelcome as apiAcknowledgeSeasonWelcome, clearCsrfToken, getCsrfToken, getOnboarding, getProfile, getSeasons, getSession, login as apiLogin, logout as apiLogout, signup as apiSignup } from '@/lib/api';
+import { acknowledgeNativePushPrompt, acknowledgeSeasonWelcome as apiAcknowledgeSeasonWelcome, clearCsrfToken, deleteAccount as apiDeleteAccount, getCsrfToken, getOnboarding, getProfile, getSeasons, getSession, login as apiLogin, logout as apiLogout, signup as apiSignup } from '@/lib/api';
 import { ApiError, AuthStatus, OnboardingResponse, SeasonSummary, SessionResponse, SessionUser } from '@/types';
 import { addNativePushTokenListener, refreshNativePushRegistration, unregisterNativePush } from '@/lib/native-push';
 import * as Network from 'expo-network';
@@ -19,6 +19,7 @@ type AuthContextValue = {
   login: (username: string, password: string) => Promise<void>;
   signup: (payload: Parameters<typeof apiSignup>[0]) => Promise<void>;
   logout: () => Promise<void>;
+  deleteAccount: (payload: Parameters<typeof apiDeleteAccount>[0]) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -200,14 +201,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     void getCsrfToken().catch(() => clearCsrfToken());
   }, [applySession]);
 
-  const logout = useCallback(async () => {
+  const endSession = useCallback(async (request: () => Promise<unknown>) => {
     if (logoutInFlight.current) throw new Error('Sign out already in progress');
     logoutInFlight.current = true;
     authGeneration.current += 1;
     try {
-      await unregisterNativePush();
-      await getCsrfToken();
-      await apiLogout();
+      await request();
       clearCsrfToken();
       setUser(null);
       setProfilePictureUrl(null);
@@ -219,6 +218,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
       logoutInFlight.current = false;
     }
   }, []);
+
+  const logout = useCallback(() => endSession(async () => {
+    await unregisterNativePush();
+    await getCsrfToken();
+    await apiLogout();
+  }), [endSession]);
+
+  const deleteAccount = useCallback((payload: Parameters<typeof apiDeleteAccount>[0]) => (
+    endSession(() => apiDeleteAccount(payload))
+  ), [endSession]);
 
   const refreshProfilePicture = useCallback(async () => {
     if (!user?.username) return;
@@ -233,8 +242,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const value = useMemo(() => ({
     status, user, profilePictureUrl, refreshProfilePicture, onboarding, seasonWelcome,
     acknowledgeSeasonWelcome: acknowledgeWelcome, acknowledgeNativePushPrompt: acknowledgePrompt,
-    error, refresh, login, signup, logout,
-  }), [status, user, profilePictureUrl, refreshProfilePicture, onboarding, seasonWelcome, acknowledgeWelcome, acknowledgePrompt, error, refresh, login, signup, logout]);
+    error, refresh, login, signup, logout, deleteAccount,
+  }), [status, user, profilePictureUrl, refreshProfilePicture, onboarding, seasonWelcome, acknowledgeWelcome, acknowledgePrompt, error, refresh, login, signup, logout, deleteAccount]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

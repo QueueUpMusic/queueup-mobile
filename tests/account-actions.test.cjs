@@ -15,7 +15,7 @@ function load(file, mocks) {
 }
 
 const tick = () => new Promise((done) => setImmediate(done));
-function setup({ canOpen = async () => true, open = async () => {}, logout = async () => {} } = {}) {
+function setup({ logout = async () => {} } = {}) {
   const calls = [];
   const alerts = [];
   const state = [];
@@ -35,14 +35,11 @@ function setup({ canOpen = async () => true, open = async () => {}, logout = asy
       View: 'View', Text: 'Text', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
       StyleSheet: { create: (styles) => styles },
       Alert: { alert: (...args) => alerts.push(args) },
-      Linking: {
-        canOpenURL: async (url) => { calls.push(['check', url]); return canOpen(url); },
-        openURL: async (url) => { calls.push(['open', url]); return open(url); },
-      },
+
     },
     '@/components/queueup-icon': { LogOutIcon: 'Icon' },
     '@/constants/theme': { colors: {}, Radii: {}, Spacing: {} },
-    '@/config/server': { getCurrentServer: () => 'https://production.example/api/v1/' },
+    'expo-router': { useRouter: () => ({ push: (route) => calls.push(['push', route]) }) },
     '@/context/auth': { useAuth: () => ({ logout: async () => { calls.push(['logout']); await logout(); } }) },
   });
   const render = () => {
@@ -52,63 +49,17 @@ function setup({ canOpen = async () => true, open = async () => {}, logout = asy
   return { calls, alerts, render };
 }
 
-test('Cancel preserves authentication and duplicate taps show one confirmation', () => {
+test('Delete Account opens the Expo confirmation screen without signing out', () => {
   const app = setup();
-  const [, deletion] = app.render();
-  deletion.props.onPress();
-  deletion.props.onPress();
-  assert.equal(app.alerts.length, 1);
-  const [title, message, buttons] = app.alerts[0];
-  assert.equal(title, 'Delete Account');
-  assert.equal(message, "You'll be signed out of QueueUp and redirected to our website to permanently delete your account. Your account won't be deleted until you confirm on the website.");
-  buttons[0].onPress();
-  assert.deepEqual(app.calls, []);
-  deletion.props.onPress();
-  assert.equal(app.alerts.length, 2);
+  app.render()[1].props.onPress();
+  assert.deepEqual(app.calls, [['push', '/delete-account']]);
 });
-
-test('Continue checks the origin URL, opens browser, then logs out; taps are blocked while busy', async () => {
-  let finishOpen;
-  const app = setup({ open: () => new Promise((done) => { finishOpen = done; }) });
-  const [logout, deletion] = app.render();
-  deletion.props.onPress();
-  app.alerts[0][2][1].onPress();
-  await tick();
-  assert.deepEqual(app.calls, [
-    ['check', 'https://production.example/account/delete/'],
-    ['open', 'https://production.example/account/delete/'],
-  ]);
-  assert.ok(app.render().every((button) => button.props.disabled));
-  logout.props.onPress();
-  deletion.props.onPress();
-  finishOpen();
-  await tick();
-  assert.deepEqual(app.calls.at(-1), ['logout']);
-  assert.equal(app.calls.length, 3);
-});
-
-for (const [name, options] of [
-  ['no browser', { canOpen: async () => false }],
-  ['browser check rejects', { canOpen: async () => { throw new Error(); } }],
-  ['browser launch rejects', { open: async () => { throw new Error(); } }],
-]) {
-  test(`${name} keeps the user signed in and allows retry`, async () => {
-    const app = setup(options);
-    app.render()[1].props.onPress();
-    app.alerts[0][2][1].onPress();
-    await tick();
-    assert.ok(!app.calls.some(([name]) => name === 'logout'));
-    assert.equal(app.alerts[1][0], 'Could not open website');
-    assert.ok(app.render().every((button) => !button.props.disabled));
-  });
-}
 
 test('logout failure is handled and the user can retry', async () => {
   const app = setup({ logout: async () => { throw new Error('Offline'); } });
-  app.render()[1].props.onPress();
-  app.alerts[0][2][1].onPress();
+  app.render()[0].props.onPress();
   await tick();
-  assert.equal(app.alerts[1][0], 'Could not sign out');
+  assert.equal(app.alerts[0][0], 'Could not sign out');
   assert.ok(app.render().every((button) => !button.props.disabled));
   app.render()[0].props.onPress();
   await tick();
@@ -117,6 +68,7 @@ test('logout failure is handled and the user can retry', async () => {
 
 function authSetup({
   apiLogout = async () => {},
+  apiDeleteAccount = async () => {},
   getSession = async () => ({ user: { username: 'tester', approved: false } }),
   onboardingApi = {},
 } = {}) {
@@ -145,6 +97,7 @@ function authSetup({
       getSession,
       getCsrfToken: async () => { calls.push('csrf'); },
       logout: async () => { calls.push('logout'); await apiLogout(); },
+      deleteAccount: async (payload) => { calls.push('deleteAccount'); await apiDeleteAccount(payload); },
       clearCsrfToken: () => { calls.push('clearCsrf'); },
       getProfile: async () => ({ player: {} }),
       ...onboardingApi,
@@ -249,4 +202,23 @@ test('a season welcome uses the matching banner and stays dismissed after a stal
   app.foreground();
   await tick();
   assert.equal(app.render().seasonWelcome, null);
+});
+
+test('account deletion preserves the session on validation errors and clears it on success', async () => {
+  let fail = true;
+  const payload = { username: 'tester', password: 'test password', confirmation: 'DELETE' };
+  const app = authSetup({
+    apiDeleteAccount: async (submitted) => {
+      assert.equal(submitted, payload);
+      if (fail) throw new Error('Wrong password');
+    },
+  });
+  await app.render().refresh();
+  await assert.rejects(app.render().deleteAccount(payload), /Wrong password/);
+  assert.equal(app.render().status, 'pending');
+  fail = false;
+  await app.render().deleteAccount(payload);
+  assert.equal(app.render().status, 'logged_out');
+  assert.equal(app.render().user, null);
+  assert.deepEqual(app.calls, ['deleteAccount', 'deleteAccount', 'clearCsrf']);
 });
