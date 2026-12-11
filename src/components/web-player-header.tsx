@@ -8,7 +8,7 @@ import { colors, Radii, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 
 const navigation = [
-  { label: 'Home', href: '/', icon: 'home' },
+  { label: 'Home', href: '/(app)', icon: 'home' },
   { label: 'Archive', href: '/archive', icon: 'archive' },
   { label: 'Rankings', href: '/rankings', icon: 'rankings' },
   { label: 'Admin', href: '/admin', icon: 'admin' },
@@ -42,13 +42,13 @@ export function WebPlayerHeader({ leftAction, rightAction }: { leftAction?: Reac
     <View style={styles.row}>
       <View style={[styles.brandSide, styles.side]}>
         {leftAction}
-        <Link asChild href="/">
+        <Link asChild href="/(app)">
           <Pressable accessibilityLabel="QueueUp home" accessibilityRole="link" style={styles.brandLink}><Brand compact /></Pressable>
         </Link>
       </View>
       <View accessibilityRole="navigation" accessibilityLabel="Main navigation" style={styles.nav}>
         {navigation.filter(({ icon }) => icon !== 'admin' || isStaff).map(({ label, href, icon }) => {
-          const selected = pathname === href;
+          const selected = pathname === (icon === 'home' ? '/' : href);
           return <Link accessibilityLabel={label} accessibilityState={{ selected }} href={href} key={href} style={[styles.headerButton, styles.headerLink, selected && styles.selectedButton]}>
             <View aria-hidden><QueueUpIcon color={selected ? colors.brandLight : colors.textMuted} name={icon} size={18} /></View>
             <Text style={[styles.headerButtonLabel, selected && styles.selectedLabel]}>{label}</Text>
