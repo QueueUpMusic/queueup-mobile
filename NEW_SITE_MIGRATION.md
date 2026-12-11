@@ -42,6 +42,17 @@ print(send_push(
 PY
 ```
 
+## Serve the production web export
+
+On the host running the Cloudflare Tunnel, run these commands from `queueup-mobile`. Stop the previous web server if it is using port `2000`.
+
+```bash
+EXPO_PUBLIC_API_URL=https://api.playqueueup.com npx expo export --platform web
+QUEUEUP_WEB_PORT=2000 node scripts/serve-web.cjs
+```
+
+An existing production export can be served with just the second command. Point the `app.playqueueup.com` tunnel rule at `http://127.0.0.1:2000`. The server resolves direct URLs such as `/profile/` and `/round/37/vote` to their Expo HTML pages. The production build sends API requests directly to Django at `api.playqueueup.com`.
+
 ## Temporary PageKite test site
 
 For the temporary PageKite test site, point the kite at local port `1200`. Build Expo with the PageKite origin so the browser sends its session and CSRF cookies on same-origin requests. Keep the PageKite origin in Django’s `CSRF_TRUSTED_ORIGINS`.

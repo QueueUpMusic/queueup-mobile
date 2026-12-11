@@ -6,10 +6,11 @@ const path = require('node:path');
 
 const root = path.resolve(process.argv[2] || 'dist');
 const port = Number(process.env.QUEUEUP_WEB_PORT || 1200);
-const backend = new URL(process.env.QUEUEUP_DJANGO_ORIGIN);
-if (!['http:', 'https:'].includes(backend.protocol) || backend.href !== backend.origin + '/') {
+const backend = process.env.QUEUEUP_DJANGO_ORIGIN ? new URL(process.env.QUEUEUP_DJANGO_ORIGIN) : null;
+if (backend && (!['http:', 'https:'].includes(backend.protocol) || backend.href !== backend.origin + '/')) {
   throw new Error('QUEUEUP_DJANGO_ORIGIN must be an HTTP or HTTPS origin.');
 }
+const base = backend || new URL('http://localhost');
 
 const types = {
   '.css': 'text/css; charset=utf-8',
@@ -80,6 +81,12 @@ async function fileAt(relative) {
   return info?.isFile() ? { file, size: info.size } : null;
 }
 
+function dynamicPage(relative) {
+  return relative
+    .replace(/^profile\/[^/]+(?=\/|$)/, 'profile/[username]')
+    .replace(/^(round|season|admin\/rounds)\/\d+(?=\/|$)/, '$1/[id]');
+}
+
 async function serveFile(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD' }).end();
@@ -89,8 +96,13 @@ async function serveFile(req, res, pathname) {
   const relative = pathname.replace(/^\/+|\/+$/g, '');
   const isAsset = /^(?:_expo|assets|icons|api|media)(?:\/|$)/.test(relative)
     || (path.extname(relative) && !/^profile\//.test(relative));
+  const template = dynamicPage(relative);
   const entry = relative
-    ? await fileAt(relative) || (!isAsset && (await fileAt(relative + '.html') || await fileAt('index.html')))
+    ? await fileAt(relative) || (!isAsset && (
+      await fileAt(relative + '.html') ||
+      (template !== relative && await fileAt(template + '.html')) ||
+      await fileAt('index.html')
+    ))
     : await fileAt('index.html');
   if (!entry) {
     res.writeHead(404).end();
@@ -111,16 +123,16 @@ const server = http.createServer((req, res) => {
     res.writeHead(400).end();
     return;
   }
-  const target = new URL(req.url, backend);
-  if (target.origin !== backend.origin) {
+  const target = new URL(req.url, base);
+  if (target.origin !== base.origin) {
     res.writeHead(400).end();
     return;
   }
-  if (isDjangoPath(target.pathname)) {
+  if (backend && isDjangoPath(target.pathname)) {
     proxy(req, res, target);
     return;
   }
-  if (req.method === 'GET' && target.pathname === '/account/delete/') {
+  if (backend && req.method === 'GET' && target.pathname === '/account/delete/') {
     res.writeHead(302, { Location: target.href, 'Cache-Control': 'no-store' }).end();
     return;
   }
@@ -133,5 +145,6 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`QueueUp web serves ${root} at http://127.0.0.1:${port} and proxies Django to ${backend.origin}`);
+  const proxyInfo = backend ? ` and proxies Django to ${backend.origin}` : '';
+  console.log(`QueueUp web serves ${root} at http://127.0.0.1:${port}${proxyInfo}`);
 });
