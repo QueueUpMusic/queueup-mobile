@@ -46,9 +46,9 @@ export default function ResetPasswordScreen() {
     <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
       <AuthFrame intro={{
         title: done ? 'Password updated' : 'Choose a new password',
-        subtitle: done ? 'You can now sign in with your new password.' : 'Enter and confirm your new QueueUp password.',
+        subtitle: done ? 'If you started in the QueueUp app, return to the app and log in with your new password. You can also continue here in your browser.' : 'Enter and confirm your new QueueUp password.',
       }}>
-        {done ? <Action disabled={busy} onPress={() => router.replace(status === 'approved' ? '/(app)' : status === 'pending' ? '/pending' : '/login')}>Continue</Action> : invalid ? <>
+        {done ? <Action disabled={busy} onPress={() => router.replace(status === 'approved' ? '/(app)' : status === 'pending' ? '/pending' : '/login')}>{Platform.OS === 'web' ? 'Continue in browser' : 'Continue'}</Action> : invalid ? <>
           <ErrorMessage message={error?.message ?? 'This reset link is invalid or has expired.'} />
           <Action onPress={() => router.replace('/password-reset')}>Request a new link</Action>
         </> : <>
