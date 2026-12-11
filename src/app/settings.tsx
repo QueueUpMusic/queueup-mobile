@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight, ChevronLeft } from '@/components/queueup-icon';
 import { colors, Radii, Spacing } from '@/constants/theme';
 import { AccountActions } from '@/components/account-actions';
+import { BrowserNotificationSettings } from '@/components/browser-notification-settings';
 import { disableNativePush, enableNativePush, getNativePushStatus, NativePushStatus, scheduleLocalTestNotification } from '@/lib/native-push';
 
 export default function SettingsScreen() {
@@ -42,9 +43,9 @@ export default function SettingsScreen() {
   return <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
     <View style={styles.header}><Pressable accessibilityLabel="Go back" accessibilityRole="button" hitSlop={8} onPress={() => backOrHome(router)} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><ChevronLeft color={colors.brand} size={24} /><Text style={styles.backLabel}>Profile</Text></Pressable><Text style={styles.headerTitle}>Settings</Text><View style={styles.headerSpacer} /></View>
     <ScrollView contentContainerStyle={[styles.content, Platform.OS === 'web' && styles.webContent]}><Text style={styles.title}>Settings</Text><Text style={styles.subtitle}>Manage your QueueUp experience.</Text>
-      {Platform.OS !== 'web' ? <View style={styles.section}><Text style={styles.sectionTitle}>Notifications</Text><Text style={styles.sectionDescription}>{pushStatus?.permission === 'denied' ? 'Permission denied in device settings.' : pushStatus?.registered ? 'QueueUp notifications are enabled on this device.' : 'Get updates when rounds open, voting starts, and results are ready.'}</Text>
+      {Platform.OS === 'web' ? <BrowserNotificationSettings /> : <View style={styles.section}><Text style={styles.sectionTitle}>Notifications</Text><Text style={styles.sectionDescription}>{pushStatus?.permission === 'denied' ? 'Permission denied in device settings.' : pushStatus?.registered ? 'QueueUp notifications are enabled on this device.' : 'Get updates when rounds open, voting starts, and results are ready.'}</Text>
         {pushStatus?.permission === 'denied' ? <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}><Text style={styles.actionText}>Open system settings</Text></Pressable> : pushStatus?.registered ? <Pressable accessibilityRole="button" disabled={pushBusy} onPress={() => void disableNotifications()} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed, pushBusy && styles.disabled]}><Text style={styles.actionText}>{pushBusy ? 'Updating…' : 'Disable QueueUp notifications'}</Text></Pressable> : <Pressable accessibilityRole="button" disabled={pushBusy} onPress={() => void enableNotifications()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, pushBusy && styles.disabled]}><Text style={styles.primaryText}>{pushBusy ? 'Enabling…' : 'Enable notifications'}</Text></Pressable>}
-      </View> : null}
+      </View>}
       <Pressable accessibilityHint="Opens information about QueueUp" accessibilityRole="button" onPress={() => router.push('/about' as never)} style={({ pressed }) => [styles.aboutButton, pressed && styles.pressed]}><View><Text style={styles.aboutTitle}>About this app</Text><Text style={styles.aboutCopy}>Version and app information</Text></View><ArrowRight color={colors.brandLight} size={20} /></Pressable>
       <View style={styles.divider} />
       <AccountActions />

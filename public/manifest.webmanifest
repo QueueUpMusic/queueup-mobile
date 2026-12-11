@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "QueueUp",
+  "short_name": "QueueUp",
+  "description": "Your music league, together.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07100c",
+  "theme_color": "#07100c",
+  "icons": [
+    { "src": "/queueup-home-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/queueup-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/queueup-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -14,6 +14,47 @@ Both repos use the `new-site-migration` branch. The mobile branch starts from `9
 6. **Cut over the public website.** Publish the local services through the tunnel before enabling redirects. Verify production sign-in and read-only league views with a test account. Start with temporary redirects for verified browser routes, preserve query strings, and check existing links from bookmarks, emails, and notifications. Keep the old hostname serving its Django API and support paths. Release native builds with the new API origin on the normal release schedule. [Cloudflare redirect rules](https://developers.cloudflare.com/rules/url-forwarding/)
 7. **Monitor and retain a rollback path.** Watch login and CSRF failures, API errors, broken links, and notification behavior. If the web launch fails, disable the browser redirects and restore the Django website on the old hostname. Keep `queueup.kingdmvr.com` until the website and account flows have moved, native clients have migrated to the new API, and existing links and browser installs have a working transition path.
 
+## Browser push staging checks
+
+- Deploy the Django migration `0023_pushsubscription_expo_web_enabled_at` and the updated scheduler before testing Expo opt-ins. Set `WEBPUSH_PUBLIC_KEY`, `WEBPUSH_PRIVATE_KEY`, and `WEBPUSH_CONTACT` on the dev backend. Use a separate dev key pair and keep the private key on Django.
+- Export Expo Web with the dev API origin as `EXPO_PUBLIC_API_URL`. Serve `/manifest.webmanifest`, `/queueup-worker.js`, and `/icons/` as files on the HTTPS web origin. Serve the worker as JavaScript and let browsers revalidate it. The worker leaves pages and authenticated API responses on the network.
+- In Android Chrome and an iPhone Safari home-screen install, use an isolated dev account to opt in. Send a test notification only to that account’s Expo Web endpoint. Check a round link and a player profile link with the app open and closed. Disable notifications and verify that this endpoint stops receiving them while other installs keep working.
+
+For a targeted smoke test, run this on the **dev** Django host after changing the username and round ID to match your test data. It sends to the account’s newest Expo Web subscription on that backend.
+
+```bash
+docker compose exec -T web python manage.py shell <<'PY'
+from uuid import uuid4
+from league.models import PushSubscription
+from league.push import send_push
+
+subscriptions = PushSubscription.objects.filter(
+    user__username='YOUR_DEV_TEST_USERNAME',
+    expo_web_enabled_at__isnull=False,
+).order_by('-expo_web_enabled_at')
+latest = subscriptions.first()
+if latest is None:
+    raise SystemExit('Enable browser notifications on the dev install first.')
+print(send_push(
+    subscriptions.filter(pk=latest.pk), f'expo-web-smoke:{uuid4()}',
+    'QueueUp browser push test', 'Tap to open the test round.', '/round/51/',
+))
+PY
+```
+
+## Temporary PageKite test site
+
+For the temporary PageKite test site, point the kite at local port `1200`. Build Expo with the PageKite origin so the browser sends its session and CSRF cookies on same-origin requests. Keep the PageKite origin in Django’s `CSRF_TRUSTED_ORIGINS`.
+
+```bash
+EXPO_PUBLIC_API_URL=https://kingdomvr.pagekite.me \
+EXPO_PUBLIC_WEB_INSTALL_ICON_URL=https://queueup-dev.kingdmvr.com/static/league/apple-touch-icon-v5.5.4.png \
+npx expo export --platform web
+QUEUEUP_DJANGO_ORIGIN=https://queueup-dev.kingdmvr.com node scripts/serve-web.cjs
+```
+
+On iPhone, open `/install` in Safari before adding QueueUp to the Home Screen. The install page shows the exact icon Safari is asked to use.
+
 ## Legacy URL handling
 
 | Request on `queueup.kingdmvr.com` | Initial behavior |

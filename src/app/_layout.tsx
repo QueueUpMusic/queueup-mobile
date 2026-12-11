@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { OnboardingModal } from '@/components/onboarding-modal';
 import { SeasonWelcome } from '@/components/season-welcome';
 import { StartupSplash } from '@/components/startup-splash';
+import { WebAppBootstrap } from '@/components/web-app-bootstrap';
 import { enableNativePush } from '@/lib/native-push';
 import { colors } from '@/constants/theme';
 import { getWebPageTitle } from '@/lib/web-page-title';
@@ -22,7 +23,7 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <AuthStack />
         {Platform.OS !== 'web' && <StartupSplash />}
-        {Platform.OS === 'web' && <WebPageTitle />}
+        {Platform.OS === 'web' && <><WebPageTitle /><WebAppBootstrap /></>}
       </AuthProvider>
     </ThemeProvider>
   );
