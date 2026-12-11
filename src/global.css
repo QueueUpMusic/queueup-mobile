@@ -116,3 +116,19 @@
   color-scheme: dark;
   font: inherit;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .queueup-vote-card-enter {
+    --vote-enter-offset: 32px;
+    animation: queueup-vote-card-enter 220ms ease-out;
+  }
+
+  .queueup-vote-card-enter[data-direction="back"] {
+    --vote-enter-offset: -32px;
+  }
+}
+
+@keyframes queueup-vote-card-enter {
+  from { opacity: 0.55; transform: translateX(var(--vote-enter-offset)); }
+  to { opacity: 1; transform: translateX(0); }
+}

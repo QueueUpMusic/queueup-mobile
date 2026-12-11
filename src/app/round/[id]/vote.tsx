@@ -1,5 +1,5 @@
 import { backOrHome } from '@/lib/navigation';
-import { useCallback, useMemo, useRef, useState } from "react";
+import { createElement, useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -212,6 +212,7 @@ export default function VoteScreen() {
   });
   const [saving, setSaving] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
+  const [webDirection, setWebDirection] = useState<1 | -1 | null>(null);
   const [closed, setClosed] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [savingGuide, setSavingGuide] = useState(false);
@@ -322,6 +323,11 @@ export default function VoteScreen() {
 
   const transitionToIndex = (nextIndex: number, direction: 1 | -1) => {
     if (nextIndex === index || transitioning) return;
+    if (Platform.OS === "web") {
+      setWebDirection(direction);
+      setIndex(nextIndex);
+      return;
+    }
     setTransitioning(true);
     transition.stopAnimation();
     transition.setValue(0);
@@ -445,6 +451,57 @@ export default function VoteScreen() {
     );
   }
 
+  const cardContent = <>
+    <Text style={styles.anonymous}>ANONYMOUS SONG</Text>
+    {focused ? <SpotifyEmbed trackId={current.spotify_track_id} /> : null}
+    <Text style={styles.ratePrompt}>
+      How well does this fit the prompt?
+    </Text>
+    <View
+      accessibilityLabel="Song rating"
+      accessibilityRole="radiogroup"
+      style={styles.stars}
+    >
+      {[1, 2, 3, 4, 5].map((value) => (
+        <Pressable
+          key={value}
+          accessibilityLabel={`Rate ${value} out of 5`}
+          accessibilityRole="radio"
+          accessibilityState={{
+            selected: currentScore === value,
+            disabled: saving,
+          }}
+          disabled={saving}
+          onPress={() => void rate(value)}
+          style={({ pressed }) => [
+            styles.starButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <StarIcon
+            color={
+              currentScore !== undefined && value <= currentScore
+                ? colors.brand
+                : colors.textMuted
+            }
+            filled={currentScore !== undefined && value <= currentScore}
+            size={32}
+          />
+        </Pressable>
+      ))}
+    </View>
+    <Text accessibilityLiveRegion="polite" style={styles.selectedRating}>
+      {currentScore
+        ? `Your rating: ${currentScore} out of 5`
+        : firstPass
+          ? "Choose a rating to save and continue."
+          : "Choose a rating to save."
+      }
+    </Text>
+    {saving ? <Text style={styles.saving}>Saving rating…</Text> : null}
+    {error ? <ErrorMessage message={error.message} /> : null}
+  </>;
+
   return (
     <SafeAreaView edges={["top", "bottom"]} style={styles.screen}>
       <Header onBack={() => backOrHome(router)} />
@@ -473,75 +530,34 @@ export default function VoteScreen() {
             ]}
           />
         </View>
-        <Animated.View
-          key={String(current.id)}
-          style={[
-            styles.card,
-            {
-              opacity: transition.interpolate({
-                inputRange: [-1, 0, 1],
-                outputRange: [0.35, 1, 0.35],
-              }),
-              transform: [
-                {
-                  translateX: transition.interpolate({
-                    inputRange: [-1, 0, 1],
-                    outputRange: [-340, 0, 340],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          <Text style={styles.anonymous}>ANONYMOUS SONG</Text>
-          {focused ? <SpotifyEmbed trackId={current.spotify_track_id} /> : null}
-          <Text style={styles.ratePrompt}>
-            How well does this fit the prompt?
-          </Text>
-          <View
-            accessibilityLabel="Song rating"
-            accessibilityRole="radiogroup"
-            style={styles.stars}
+        {Platform.OS === "web" ? createElement("div", {
+          key: current.id,
+          className: webDirection === null ? undefined : "queueup-vote-card-enter",
+          "data-direction": webDirection === 1 ? "back" : "forward",
+        }, <View style={styles.card}>{cardContent}</View>) : (
+          <Animated.View
+            key={String(current.id)}
+            style={[
+              styles.card,
+              {
+                opacity: transition.interpolate({
+                  inputRange: [-1, 0, 1],
+                  outputRange: [0.35, 1, 0.35],
+                }),
+                transform: [
+                  {
+                    translateX: transition.interpolate({
+                      inputRange: [-1, 0, 1],
+                      outputRange: [-340, 0, 340],
+                    }),
+                  },
+                ],
+              },
+            ]}
           >
-            {[1, 2, 3, 4, 5].map((value) => (
-              <Pressable
-                key={value}
-                accessibilityLabel={`Rate ${value} out of 5`}
-                accessibilityRole="radio"
-                accessibilityState={{
-                  selected: currentScore === value,
-                  disabled: saving,
-                }}
-                disabled={saving}
-                onPress={() => void rate(value)}
-                style={({ pressed }) => [
-                  styles.starButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <StarIcon
-                  color={
-                    currentScore !== undefined && value <= currentScore
-                      ? colors.brand
-                      : colors.textMuted
-                  }
-                  filled={currentScore !== undefined && value <= currentScore}
-                  size={32}
-                />
-              </Pressable>
-            ))}
-          </View>
-          <Text accessibilityLiveRegion="polite" style={styles.selectedRating}>
-            {currentScore
-              ? `Your rating: ${currentScore} out of 5`
-              : firstPass
-                ? "Choose a rating to save and continue."
-                : "Choose a rating to save."
-            }
-          </Text>
-          {saving ? <Text style={styles.saving}>Saving rating…</Text> : null}
-          {error ? <ErrorMessage message={error.message} /> : null}
-        </Animated.View>
+            {cardContent}
+          </Animated.View>
+        )}
         {Platform.OS !== "web" && focused && tracks[index + 1] ? (
           <View pointerEvents="none" style={styles.previewPreload}>
             <SpotifyEmbed trackId={tracks[index + 1].spotify_track_id} />
