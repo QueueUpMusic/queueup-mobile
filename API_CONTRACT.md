@@ -75,6 +75,12 @@ Additional error fields may be included (e.g., `errors` for form validation).
 
 ---
 
+## Native App Update Prompt
+
+`GET /api/v1/mobile/update/?platform=ios&version=1.3.0` is public and returns the standard success envelope with a `message` field. `null` means no prompt, an empty string selects the app's default copy, and a nonempty string supplies custom copy. Supported platforms are `ios` and `android`. Versions have two or three numeric components and are compared numerically against the platform's target version. Responses are uncached.
+
+After applying the backend migration, use **Django admin → Mobile app updates** to create a policy per platform. Set the target version (for example, `1.4.0`) and optionally enter a custom message. Enable the policy after that version becomes available in the corresponding store. Disable it to stop prompting on subsequent opens.
+
 ## Approval and Access Restrictions
 
 ### Session Endpoint (`/api/v1/session/`)

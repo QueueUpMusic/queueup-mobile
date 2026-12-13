@@ -126,13 +126,14 @@ async function handleResponse<T>(
 /**
  * Generic GET request to the QueueUp API.
  */
-export async function apiGet<T>(path: string): Promise<T> {
+export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   const url = buildUrl(path);
   
   try {
     const response = await fetch(url, {
       ...defaultFetchOptions,
       method: 'GET',
+      signal,
     });
     
     const result = await handleResponse<T>(response);

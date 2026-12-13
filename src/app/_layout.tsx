@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as Notifications from '@/lib/notification-responses';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { StatusBar } from 'expo-status-bar';
+import { AppUpdatePrompt } from '@/components/app-update-prompt';
 import { OnboardingModal } from '@/components/onboarding-modal';
 import { SeasonWelcome } from '@/components/season-welcome';
 import { StartupSplash } from '@/components/startup-splash';
@@ -23,6 +24,7 @@ export default function RootLayout() {
         <StatusBar style="light" />
         <AuthStack />
         {Platform.OS !== 'web' && <StartupSplash />}
+        {(Platform.OS === 'ios' || Platform.OS === 'android') && <AppUpdatePrompt />}
         {Platform.OS === 'web' && <><WebPageTitle /><WebAppBootstrap /></>}
       </AuthProvider>
     </ThemeProvider>

@@ -84,6 +84,7 @@ test('Home prompt stays hidden for users who already enabled notifications', () 
     '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => auth },
     '@/components/onboarding-modal': { OnboardingModal: 'OnboardingModal' },
     '@/components/season-welcome': { SeasonWelcome: 'SeasonWelcome' },
+    '@/components/app-update-prompt': { AppUpdatePrompt: 'AppUpdatePrompt' },
     '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
     '@/components/web-app-bootstrap': { WebAppBootstrap: 'WebAppBootstrap' },
     '@/lib/native-push': {},
@@ -117,13 +118,16 @@ test('web waits for the session before mounting routes and sends pending account
     '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => ({ status }) },
     '@/components/onboarding-modal': { OnboardingModal: 'OnboardingModal' },
     '@/components/season-welcome': { SeasonWelcome: 'SeasonWelcome' },
+    '@/components/app-update-prompt': { AppUpdatePrompt: 'AppUpdatePrompt' },
     '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
     '@/components/web-app-bootstrap': { WebAppBootstrap: 'WebAppBootstrap' },
     '@/lib/native-push': {},
     '@/constants/theme': { colors: {} },
     '@/lib/web-page-title': {},
   });
-  const authStack = Layout().props.children.props.children[1].type;
+  const children = Layout().props.children.props.children;
+  assert.equal(children.some((child) => child?.type === 'AppUpdatePrompt'), false);
+  const authStack = children[1].type;
   assert.equal(authStack().props.children.props.accessibilityLabel, 'Checking your session');
   status = 'pending';
   authStack().props.children[3].type();
@@ -219,6 +223,7 @@ function setupNavigation({ initialPath = '/', initialStatus = 'approved', initia
     '@/context/auth': { AuthProvider: 'AuthProvider', useAuth: () => ({ status, user: { is_staff: true } }) },
     '@/components/onboarding-modal': { OnboardingModal: 'OnboardingModal' },
     '@/components/season-welcome': { SeasonWelcome: 'SeasonWelcome' },
+    '@/components/app-update-prompt': { AppUpdatePrompt: 'AppUpdatePrompt' },
     '@/components/startup-splash': { StartupSplash: 'StartupSplash' },
     '@/components/web-app-bootstrap': { WebAppBootstrap: 'WebAppBootstrap' },
     '@/lib/native-push': {},
